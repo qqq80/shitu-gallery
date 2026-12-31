@@ -694,6 +694,9 @@ body[data-view="detail"] .topbar{display:none}
   .geo-val{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--ui-fs-sm);color:var(--ui-ink)}
   .geo-val.muted{color:var(--ui-ink-3)}
   .geo-btns{display:flex;gap:var(--ui-space-8);flex:none}
+  .geo-box{display:flex;flex-direction:column;gap:var(--ui-space-8)}
+  .geo-inputwrap{position:relative}
+  .geo-results{left:0;right:0}
 
   /* ---------- 详情页（二级页） ---------- */
 #view-detail{padding-bottom:calc(96px + max(env(safe-area-inset-bottom),var(--nbh,0px)));min-height:100dvh}
@@ -5796,36 +5799,80 @@ function initMorphSlider(root, options = {}) {
       '<div class="field"><label for="fTitle">旅行名称 *</label><input class="sc-input" id="fTitle" maxlength="40" placeholder="例如：国庆 · 云南自驾" value="'+esc(t?t.title:'')+'"></div>'+
       '<div class="field"><label for="fDate">出发日期</label><input class="sc-input" id="fDate" type="date" value="'+esc(t?t.date:'')+'"></div>'+
       '<div class="field"><label for="fPlace">地点 / 备注</label><input class="sc-input" id="fPlace" maxlength="50" placeholder="例如：大理 · 丽江" value="'+esc(t?t.place:'')+'"></div>'+
-      '<div class="field"><label>地图位置</label><div class="geo-row" id="geoRow"></div></div>'+
+      '<div class="field"><label>地图位置</label><div class="geo-box"><div class="geo-row" id="geoRow"></div><div class="geo-inputwrap"><input class="sc-input" id="geoInput" type="text" autocomplete="off" placeholder="输入城市名自动定位，如：大理 / 京都" aria-label="输入城市名定位"><div class="map-results geo-results" id="geoResults" hidden></div></div></div></div>'+
       '<div class="sheet-actions"><button class="sc-btn-ghost v-ripple" id="sCancel">取消</button>'+
       '<button class="sc-btn-primary v-ripple" id="sOk">'+(isNew?'创建':'保存')+'</button></div>';
     openSheet();
     var pendingGeo=(t&&t.geo&&isFinite(t.geo.lat))?{lat:t.geo.lat,lng:t.geo.lng}:null;
+    var geoSrc=pendingGeo?'keep':'none'; /* keep=已有定位 place=地点自动 input=输入城市 map=地图微调 */
+    var placeDismissed=false; /* 用户手动清除后，地点文字不再自动回填（重新输入地点即恢复） */
+    function setGeo(g,src){
+      pendingGeo=g?{lat:g.lat,lng:g.lng}:null;
+      geoSrc=g?src:'none';
+      renderGeoRow();
+    }
+    function autoFromPlace(){
+      if(geoSrc!=='none'&&geoSrc!=='place')return;
+      if(placeDismissed)return;
+      var m=cityMatch($('#fPlace').value.trim());
+      if(m)setGeo({lat:m[1],lng:m[2]},'place');
+      else if(geoSrc==='place')setGeo(null,'none');
+    }
     function geoRowHtml(){
-      var val=pendingGeo
-        ?'<span class="geo-val">'+esc(geoName(pendingGeo,$('#fPlace').value))+'（'+pendingGeo.lat.toFixed(1)+'°, '+pendingGeo.lng.toFixed(1)+'°）</span>'
-        :'<span class="geo-val muted">还没在地图上标记</span>';
-      var btns=pendingGeo
-        ?'<span class="geo-btns"><button type="button" class="sc-btn-ghost" id="geoEdit">调整</button><button type="button" class="sc-btn-ghost" id="geoDel">清除</button></span>'
-        :'<span class="geo-btns"><button type="button" class="sc-btn-primary" id="geoAdd">去标记</button></span>';
-      return val+btns;
+      if(pendingGeo){
+        var label=geoSrc==='place'?'已根据地点自动定位：':'已定位：';
+        return '<span class="geo-val">'+label+esc(geoName(pendingGeo,$('#fPlace').value))+'（'+pendingGeo.lat.toFixed(1)+'°, '+pendingGeo.lng.toFixed(1)+'°）</span>'
+          +'<span class="geo-btns"><button type="button" class="sc-btn-ghost" id="geoEdit">地图微调</button><button type="button" class="sc-btn-ghost" id="geoDel">清除</button></span>';
+      }
+      return '<span class="geo-val muted">在下方输入城市名自动定位</span>';
     }
     function renderGeoRow(){
       var row=$('#geoRow');if(!row)return;
       row.innerHTML=geoRowHtml();
-      var add=$('#geoAdd'),ed=$('#geoEdit'),del=$('#geoDel');
-      function markGeo(){
-        var before=pendingGeo;
-        openMapPicker(pendingGeo,function(g,how){
-          pendingGeo=(how==='cancel')?before:g;
-          renderGeoRow();
-        });
-      }
-      if(add)add.onclick=markGeo;
+      var ed=$('#geoEdit'),del=$('#geoDel');
       if(ed)ed.onclick=markGeo;
-      if(del)del.onclick=function(){pendingGeo=null;renderGeoRow()};
+      if(del)del.onclick=function(){placeDismissed=true;pendingGeo=null;geoSrc='none';renderGeoRow()};
+    }
+    function markGeo(){
+      var before=pendingGeo,beforeSrc=geoSrc;
+      openMapPicker(pendingGeo,function(g,how){
+        if(how==='cancel'){pendingGeo=before;geoSrc=beforeSrc;renderGeoRow();return}
+        if(how==='clear'){placeDismissed=true;pendingGeo=null;geoSrc='none';renderGeoRow();return}
+        pendingGeo=g;geoSrc='map';renderGeoRow();
+      });
     }
     renderGeoRow();
+    /* 输入城市 → 下拉匹配 → 点选自动定位；回车选第一个 */
+    var ginp=$('#geoInput'),gres=$('#geoResults');
+    function paintGeoResults(){
+      var q=ginp.value.trim().toLowerCase();
+      if(!q){gres.hidden=true;gres.innerHTML='';return}
+      var hits=[];
+      for(var i=0;i<MAP_CITY.length&&hits.length<6;i++)
+        if(MAP_CITY[i][0].toLowerCase().indexOf(q)>=0)hits.push(i);
+      gres.innerHTML=hits.length
+        ?hits.map(function(i){return '<button type="button" data-i="'+i+'">'+esc(MAP_CITY[i][0])+'</button>'}).join('')
+        :'<span class="map-none">没有匹配的城市，可点「地图微调」手动选点</span>';
+      gres.hidden=false;
+      gres.querySelectorAll('button').forEach(function(b){
+        b.onclick=function(){
+          var c=MAP_CITY[+b.dataset.i];
+          setGeo({lat:c[1],lng:c[2]},'input');
+          ginp.value='';gres.hidden=true;gres.innerHTML='';
+        };
+      });
+    }
+    ginp.addEventListener('input',paintGeoResults);
+    ginp.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){
+        var first=gres.querySelector('button');
+        if(first){e.preventDefault();first.click()}
+      }
+    });
+    ginp.addEventListener('blur',function(){setTimeout(function(){gres.hidden=true;gres.innerHTML=''},160)});
+    /* 地点文字变化时自动匹配城市 */
+    $('#fPlace').addEventListener('input',function(){placeDismissed=false;autoFromPlace()});
+    autoFromPlace();
     $('#sCancel').onclick=closeSheet;
     $('#sOk').onclick=function(){
       var title=$('#fTitle').value.trim();
