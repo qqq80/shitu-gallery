@@ -28,7 +28,7 @@
 - **动效克制**：保留 `prefers-reduced-motion` 回退
 - **返回键逐级返回**：页面只暴露 `window.dsBack()`，按 灯箱 → 弹层/确认框 → 弧形展开层 → 二级页 → 非首页页签 逐级消费，只有一级首页才交系统退出（见 `soft-card-design-system › references/android.md`）
 - **界面基准**：`soft-card-design-system` v4（浅灰底 + 白色大圆角卡片 + 单一强调色 + 毛玻璃悬浮底栏），`tokens.css` 与 `soft-card.css` 原样内联进页面，视觉与系统集成用它的令牌与组件（`tokens.css` 是唯一数值来源）
-- **动效组件**：内联 [vela-ui](https://github.com/qqq80/vela-ui) v0.5.0 的 9 个组件（`depth-carousel`、`flying-posters`、`morph-slider`、`ripple-button`、`count-up`、`toast-stack`、`context-menu`、`accordion-morph`、`flip-card`）；不引入它的主题与色板，`--v-*` 令牌统一桥接到 `--ui-*`，深色 / 大字随 soft-card 一起切换；组件的触控目标、圆角与按钮外观在「页面适配」段对齐规范
+- **动效组件**：内联 [vela-ui](https://github.com/qqq80/vela-ui) v0.5.1 的 9 个组件（`depth-carousel`、`flying-posters`、`morph-slider`、`ripple-button`、`count-up`、`toast-stack`、`context-menu`、`accordion-morph`、`flip-card`）；不引入它的主题与色板，`--v-*` 令牌统一桥接到 `--ui-*`，深色 / 大字随 soft-card 一起切换；组件的触控目标、圆角与按钮外观在「页面适配」段对齐规范
 - **零第三方依赖**：网页无任何外链资源；安卓壳不用 Gradle / AndroidX，只用 `aapt2`、`javac`、`d8`、`zipalign`、`apksigner`
 
 ## 目录结构
@@ -122,7 +122,7 @@ cd android
 
 - 扇形展示的动效参数与实现源自 [transitions.dev](https://transitions.dev) Community 的「Tilt photo gallery」配方
 - 叠卡 / 弧形展示的思路参考 [React Bits](https://www.reactbits.dev) 的 Depth Carousel 与 Circular Gallery
-- 叠卡轮播、飞行海报、变形滑块、水波按钮、数字滚动、堆叠通知、操作菜单、折叠面板、翻面卡内联自 [vela-ui](https://github.com/qqq80/vela-ui) v0.5.0（MIT）
+- 叠卡轮播、飞行海报、变形滑块、水波按钮、数字滚动、堆叠通知、操作菜单、折叠面板、翻面卡内联自 [vela-ui](https://github.com/qqq80/vela-ui) v0.5.1（MIT）
 
 ## License
 
