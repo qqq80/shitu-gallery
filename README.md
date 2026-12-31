@@ -29,6 +29,7 @@
 - **返回键逐级返回**：页面只暴露 `window.dsBack()`，按 灯箱 → 弹层/确认框 → 弧形展开层 → 二级页 → 非首页页签 逐级消费，只有一级首页才交系统退出（见 `soft-card-design-system › references/android.md`）
 - **界面基准**：`soft-card-design-system` v4（浅灰底 + 白色大圆角卡片 + 单一强调色 + 毛玻璃悬浮底栏），`tokens.css` 与 `soft-card.css` 原样内联进页面，视觉与系统集成用它的令牌与组件（`tokens.css` 是唯一数值来源）
 - **动效组件**：内联 [vela-ui](https://github.com/qqq80/vela-ui) v0.5.1 的 9 个组件（`depth-carousel`、`flying-posters`、`morph-slider`、`ripple-button`、`count-up`、`toast-stack`、`context-menu`、`accordion-morph`、`flip-card`）；不引入它的主题与色板，`--v-*` 令牌统一桥接到 `--ui-*`，深色 / 大字随 soft-card 一起切换；组件的触控目标、圆角与按钮外观在「页面适配」段对齐规范
+- **品牌**：应用名「拾途」，桌面图标是雾绿浅底上的扇形叠卡（自适应图标，带单色主题图标；源文件在 `android/icon/`）
 - **零第三方依赖**：网页无任何外链资源；安卓壳不用 Gradle / AndroidX，只用 `aapt2`、`javac`、`d8`、`zipalign`、`apksigner`
 
 ## 目录结构
@@ -39,6 +40,7 @@
 └── android/                 # 原生 WebView 安卓工程
     ├── build.sh             # 一键出包脚本（Linux / macOS / Git Bash）
     ├── version.env          # 版本号（VERSION_CODE / VERSION_NAME）
+    ├── icon/                # 图标源文件（SVG：浅底扇形叠卡）
     └── app/
         ├── AndroidManifest.xml
         ├── assets/
@@ -49,7 +51,7 @@
         │   ├── MirrorStore.java    # localStorage 镜像与快照
         │   ├── PageInjector.java   # 恢复脚本注入
         │   └── BackupProvider.java # 备份文件 ContentProvider
-        └── res/             # 图标与字符串
+        └── res/             # 图标（自适应图标 + 各密度 PNG）与字符串
 ```
 
 ## 快速开始

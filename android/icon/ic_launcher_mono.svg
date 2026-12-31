@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 432" width="432" height="432"><defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#F6FAF8"/><stop offset=".5" stop-color="#E6F1EC"/><stop offset="1" stop-color="#C9E4D8"/>
+  </linearGradient>
+  <radialGradient id="glow" cx=".24" cy=".12" r=".8">
+    <stop offset="0" stop-color="#FFFFFF" stop-opacity=".9"/><stop offset=".6" stop-color="#FFFFFF" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="vig" cx=".5" cy=".42" r=".8">
+    <stop offset=".62" stop-color="#187654" stop-opacity="0"/><stop offset="1" stop-color="#187654" stop-opacity=".14"/>
+  </radialGradient>
+  <linearGradient id="sky" x1="0" y1="0" x2=".2" y2="1">
+    <stop offset="0" stop-color="#63CFA7"/><stop offset=".45" stop-color="#2E9E77"/><stop offset="1" stop-color="#12705A"/>
+  </linearGradient>
+  <filter id="sh" x="-35%" y="-35%" width="170%" height="180%">
+    <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#0B2A20" flood-opacity=".26"/>
+  </filter></defs><g transform="translate(216 216) scale(0.5636) translate(-255.5 -276)">
+  <mask id="monoMask">
+    <rect x="0" y="0" width="512" height="512" fill="#fff"/>
+    <circle cx="291" cy="207" r="22" fill="#000"/>
+    <path d="M161 383 L161 303.3 L222.9 227.2 L268.2 294.3 L292.5 263 L343 339.2 L343 383 Z" fill="#000"/>
+  </mask>
+  <g mask="url(#monoMask)" fill="#FFFFFF">
+    <g transform="rotate(-25 256 392)"><rect x="160" y="146" width="192" height="244" rx="34"/></g>
+    <g transform="rotate(25 256 392)"><rect x="160" y="146" width="192" height="244" rx="34"/></g>
+    <rect x="152" y="134" width="208" height="258" rx="40"/>
+  </g></g></svg>
