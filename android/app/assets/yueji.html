@@ -798,7 +798,7 @@ img.miss{visibility:hidden}
 .cg.dragging{cursor:grabbing}
 .cg-card{
   position:absolute;left:50%;top:50%;width:168px;height:216px;border-radius:var(--ui-radius-md);overflow:hidden;
-  background:var(--ui-surface);box-shadow:var(--ui-shadow-md);will-change:transform,opacity,filter;
+  background:var(--ui-surface);box-shadow:var(--ui-shadow-md);will-change:transform; /* 页面适配：只提升 transform 层 */
   transition:transform .42s cubic-bezier(.22,1,.36,1),opacity .35s,width .42s cubic-bezier(.22,1,.36,1),height .42s cubic-bezier(.22,1,.36,1),filter .35s;
 }
 .cg.dragging .cg-card{transition:none}
@@ -1811,7 +1811,7 @@ more --ease-smooth-out: Easing
   overflow: hidden;
   background: var(--v-surface-2);
   box-shadow: var(--v-shadow-3);
-  will-change: transform, opacity, filter;
+  will-change: transform; /* 页面适配：去掉 opacity / filter 合成层（手机 WebView 合成器会丢 tile） */
   cursor: pointer;
   transform: translate(-50%, -50%);
   -webkit-tap-highlight-color: transparent;
@@ -2008,8 +2008,9 @@ html[data-bigfont] .info-flip .v-flip__inner{height:240px}
 .dc-frame .v-depth__arrow{width:44px;height:44px;border:0;box-shadow:var(--ui-shadow-md);color:var(--ui-ink)}
 .dc-frame .v-depth__arrow--prev{left:10px}
 .dc-frame .v-depth__arrow--next{right:10px}
-.dc-frame .v-depth__dots{bottom:2px;gap:0;padding:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-.dc-frame .v-depth__dot,.dc-frame .v-depth__dot.is-active{position:relative;width:24px;height:44px;background:none}
+.dc-frame .v-depth__dots{bottom:2px;gap:0;padding:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;max-width:calc(100% - 16px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.dc-frame .v-depth__dots::-webkit-scrollbar{display:none}
+.dc-frame .v-depth__dot,.dc-frame .v-depth__dot.is-active{position:relative;flex:0 0 24px;width:24px;height:44px;background:none}
 .dc-frame .v-depth__dot::after{
   content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;
   border-radius:var(--ui-radius-full);background:color-mix(in srgb,var(--ui-ink) 22%,transparent);
@@ -2824,20 +2825,18 @@ function initDepthCarousel(root, options = {}) {
   root.setAttribute('aria-label', o.label);
   if (!root.hasAttribute('tabindex')) root.tabIndex = 0;
   root.style.setProperty('--dc-perspective', `${o.perspective}px`);
-  root.innerHTML = `<div class="v-depth__stage">${data
-    .map(
-      (item, i) =>
-        `<button type="button" tabindex="-1" class="v-depth__card" data-card="${i}" aria-label="${i + 1} / ${n}" style="width:${o.cardWidth}px;height:${o.cardHeight}px;border-radius:${o.radius}px"><img class="v-depth__img" src="${esc(
-          item.image || '',
-        )}" alt="${esc(item.alt || '')}" draggable="false"><span class="v-depth__tint"></span></button>`,
-    )
-    .join('')}</div>${controls}${dots}`;
-
-  const cards = Array.from(root.querySelectorAll('.v-depth__card'));
-  const tints = cards.map((el) => el.querySelector('.v-depth__tint'));
-  tints.forEach((tint) => {
-    tint.style.background = o.tint;
-  });
+  /* 页面适配：只挂载当前索引附近窗口内的卡片。
+     相册常有两三百张照片，上游写法会把每张照片都变成一张带 will-change / filter 的 3D 卡片，
+     几百个合成层再加上几张图片同时解码，手机上 WebView 合成器会丢 tile 花屏（只剩残块）。
+     这里 n 仍是总数（圆点、aria-label 按总张数），DOM 里只保留窗口内的卡片，翻页时滚动替换。 */
+  const liveCount = Math.max(3, Math.min(n, o.liveCards || 15));
+  const liveHalf = Math.floor(liveCount / 2);
+  const cards = new Array(n).fill(null);
+  const tints = new Array(n).fill(null);
+  let winCenter = null;
+  root.innerHTML = `<div class="v-depth__stage"></div>${controls}${dots}`;
+  const stageEl = root.querySelector('.v-depth__stage');
+  const dotsEl = root.querySelector('.v-depth__dots');
   const prevBtn = root.querySelector('.v-depth__arrow--prev');
   const nextBtn = root.querySelector('.v-depth__arrow--next');
   const dotEls = Array.from(root.querySelectorAll('.v-depth__dot'));
@@ -2862,11 +2861,61 @@ function initDepthCarousel(root, options = {}) {
   const clickGuard = readMs(root, '--v-dur-1', WHEEL_IDLE_FALLBACK);
   const projectMs = readMs(root, '--v-dur-2', 220);
 
+  function ensureWindow(centerRaw) {
+    if (!n) return;
+    const center = Math.round(centerRaw);
+    if (center === winCenter) return;
+    winCenter = center;
+    const want = new Set();
+    for (let k = -liveHalf; k <= liveHalf; k += 1) {
+      let i = center + k;
+      if (o.loop && n > 1) i = ((i % n) + n) % n;
+      if (i >= 0 && i < n) want.add(i);
+    }
+    for (let i = 0; i < n; i += 1) {
+      if (cards[i] && !want.has(i)) {
+        cards[i].remove();
+        cards[i] = null;
+        tints[i] = null;
+      }
+    }
+    want.forEach((i) => {
+      if (cards[i]) return;
+      const item = data[i] || {};
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.tabIndex = -1;
+      el.className = 'v-depth__card';
+      el.dataset.card = String(i);
+      el.setAttribute('aria-label', `${i + 1} / ${n}`);
+      el.setAttribute('aria-hidden', i === active ? 'false' : 'true');
+      el.style.width = `${o.cardWidth}px`;
+      el.style.height = `${o.cardHeight}px`;
+      el.style.borderRadius = `${o.radius}px`;
+      el.style.opacity = '0';
+      el.style.visibility = 'hidden';
+      el.innerHTML = `<img class="v-depth__img" src="${esc(item.image || '')}" alt="${esc(
+        item.alt || '',
+      )}" draggable="false" decoding="async"><span class="v-depth__tint"></span>`;
+      const tint = el.querySelector('.v-depth__tint');
+      if (tint) tint.style.background = o.tint;
+      el.addEventListener('click', () => {
+        if (performance.now() < suppressClickUntil) return;
+        setFocus(i, true);
+      });
+      stageEl.appendChild(el);
+      cards[i] = el;
+      tints[i] = tint;
+    });
+  }
+
   function layout(p) {
     if (!n) return;
+    ensureWindow(p);
     const dir = o.tiltDirection === 'left' ? -1 : 1;
     for (let i = 0; i < n; i += 1) {
       const el = cards[i];
+      if (!el) continue;
       let d = i - p;
       if (o.loop && n > 1) {
         d = ((d % n) + n) % n;
@@ -2883,22 +2932,31 @@ function initDepthCarousel(root, options = {}) {
       const brightness = Math.max(0.15, 1 - back * o.falloff);
       const blurPx = o.blur > 0 ? Math.min(o.blur, (back / Math.max(1, o.visibleCards)) * o.blur) : 0;
       const zi = Math.round(2000 - az * 20);
+      const drawn = shown && opacity > 0.001;
       el.style.transform = `translate(-50%, -50%) scale(${scale}) translateX(${tx.toFixed(2)}px) translateZ(${tz.toFixed(2)}px) rotateY(${ry.toFixed(3)}deg)`;
       el.style.opacity = opacity.toFixed(3);
-      el.style.filter = `brightness(${brightness.toFixed(3)}) blur(${blurPx.toFixed(2)}px)`;
+      el.style.visibility = drawn ? 'visible' : 'hidden';
+      el.style.filter = drawn ? `brightness(${brightness.toFixed(3)})${blurPx > 0 ? ` blur(${blurPx.toFixed(2)}px)` : ''}` : 'none';
       el.style.zIndex = String(zi);
-      el.style.pointerEvents = shown && opacity > 0.05 ? 'auto' : 'none';
+      el.style.pointerEvents = drawn && opacity > 0.05 ? 'auto' : 'none';
       if (tints[i]) tints[i].style.opacity = Math.min(Math.max(back * o.falloff * 1.25, 0), 0.86).toFixed(3);
     }
   }
 
   function paintActive(idx) {
     active = idx;
-    cards.forEach((el, i) => el.setAttribute('aria-hidden', i === idx ? 'false' : 'true'));
+    cards.forEach((el, i) => {
+      if (el) el.setAttribute('aria-hidden', i === idx ? 'false' : 'true');
+    });
     dotEls.forEach((dot, i) => {
       dot.classList.toggle('is-active', i === idx);
       dot.setAttribute('aria-selected', i === idx ? 'true' : 'false');
     });
+    /* 照片多时圆点横向滚动，把当前点滚进视野（居中）；数量少时不会触发 */
+    if (dotsEl && dotsEl.scrollWidth > dotsEl.clientWidth + 1 && dotEls[idx]) {
+      const d = dotEls[idx];
+      dotsEl.scrollLeft = Math.max(0, d.offsetLeft - (dotsEl.clientWidth - d.offsetWidth) / 2);
+    }
   }
 
   function notify(idx) {
@@ -3028,12 +3086,6 @@ function initDepthCarousel(root, options = {}) {
   root.addEventListener('pointercancel', onUp);
 
   /* ---------- clicks + keys ---------- */
-  cards.forEach((el, i) => {
-    el.addEventListener('click', () => {
-      if (performance.now() < suppressClickUntil) return;
-      setFocus(i, true);
-    });
-  });
   if (prevBtn) prevBtn.addEventListener('click', () => navigateBy(-1));
   if (nextBtn) nextBtn.addEventListener('click', () => navigateBy(1));
   dotEls.forEach((dot, i) => dot.addEventListener('click', () => setFocus(i, true)));
@@ -3079,8 +3131,8 @@ function initDepthCarousel(root, options = {}) {
   root.addEventListener('focusout', onFocusOut);
   startAuto();
 
-  paintActive(0);
   layout(pos);
+  paintActive(0);
 
   const api = {
     destroy() {
@@ -4642,7 +4694,7 @@ function initMorphSlider(root, options = {}) {
     var root=$('#depthRoot');
     var active=0;
     depthApi=initDepthCarousel(root,{
-      items:items,cardWidth:280,cardHeight:360,radius:16,depth:190,spread:76,blur:4,
+      items:items,cardWidth:280,cardHeight:360,radius:16,depth:190,spread:76,blur:0,liveCards:15,
       tint:'var(--lb-bg)',label:'叠卡浏览照片',slidesLabel:'选择照片',prevLabel:'上一张',nextLabel:'下一张',
       onChange:function(i){active=i}
     });
@@ -4720,13 +4772,35 @@ function initMorphSlider(root, options = {}) {
     var n=t.photos.length,w=stage.clientWidth||360,h=330;
     var cardW=Math.min(168,w*.44),cardH=cardW*1.28;
     var gap=.26,spacing=cardW*(1+gap),bend=3;
-    var html='<div class="cg'+(state.cgOpen?' open':'')+'" id="cg" tabindex="0">';
-    t.photos.forEach(function(p,i){
-      html+='<div class="cg-card" data-i="'+i+'"><img src="'+photoSrc(p,400)+'" alt="照片 '+(i+1)+'"></div>';
-    });
-    html+='<div class="cg-hint">拖拽或滚轮滑动 · 点卡片展开大图</div></div>';
+    var html='<div class="cg'+(state.cgOpen?' open':'')+'" id="cg" tabindex="0">'+
+      '<div class="cg-hint">拖拽或滚轮滑动 · 点卡片展开大图</div></div>';
     stage.innerHTML=html;
-    var root=$('#cg'),cards=Array.prototype.slice.call(root.querySelectorAll('.cg-card'));
+    var root=$('#cg');
+    /* 页面适配：只挂当前视野附近的卡片（与叠卡同样的原因：三代相册有上百张照片，
+       全量挂载会让上百张 400px 图片同时解码 + 上百个 will-change 合成层，手机 WebView 合成器会丢 tile） */
+    var cards=new Array(n),cgLo=null,cgHi=null;
+    function ensureCgCards(scroll){
+      var pad=w*1.4;
+      var lo=Math.max(0,Math.floor((scroll-pad)/spacing));
+      var hi=Math.min(n-1,Math.ceil((scroll+w+pad)/spacing));
+      if(lo===cgLo&&hi===cgHi)return;
+      if(cgLo!=null){
+        for(var k=cgLo;k<=cgHi;k++){
+          if(k<lo||k>hi){ var old=cards[k]; if(old&&old.parentNode)old.parentNode.removeChild(old); cards[k]=null; }
+        }
+      }
+      for(var i=lo;i<=hi;i++){
+        if(cards[i])continue;
+        var el=document.createElement('div');
+        el.className='cg-card';el.dataset.i=i;
+        var im=document.createElement('img');
+        im.src=photoSrc(t.photos[i],400);im.alt='照片 '+(i+1);im.decoding='async';
+        el.appendChild(im);
+        root.appendChild(el);
+        cards[i]=el;
+      }
+      cgLo=lo;cgHi=hi;
+    }
     function arcOf(x){
       var half=Math.max(w,h*1.9)/2,depth=(bend*h)/16.57;
       var radius=(half*half+depth*depth)/(2*depth);
@@ -4736,7 +4810,9 @@ function initMorphSlider(root, options = {}) {
     function layout(){
       root.scrollLeft=0;root.scrollTop=0;
       var scroll=state.cgScroll;
+      ensureCgCards(scroll);
       cards.forEach(function(c,i){
+        if(!c)return;
         var x=i*spacing-scroll,arc=arcOf(x);
         var fade=Math.max(0,1-Math.abs(x)/(w*.72));
         var scale=1-Math.min(Math.abs(x)/w,.5)*.18;
@@ -4756,16 +4832,18 @@ function initMorphSlider(root, options = {}) {
       var i=Math.round(state.cgScroll/spacing);
       closeExpand();openLightbox(i);
     };
-    cards.forEach(function(c,i){
-      c.onclick=function(){
-        if(root._dragged)return;
-        state.cgScroll=i*spacing;
-        state.cgOpen=true;
-        $('#cgExpandImg').classList.remove('miss');$('#cgExpand').classList.remove('missing');
-        $('#cgExpandImg').src=photoSrc(t.photos[i],1280);
-        $('#cgExpand').classList.add('on');
-        layout();
-      };
+    root.addEventListener('click',function(e){
+      if(root._dragged)return;
+      var c=e.target&&e.target.closest?e.target.closest('.cg-card'):null;
+      if(!c)return;
+      var i=+c.dataset.i;
+      if(!(i>=0)||!t.photos[i])return;
+      state.cgScroll=i*spacing;
+      state.cgOpen=true;
+      $('#cgExpandImg').classList.remove('miss');$('#cgExpand').classList.remove('missing');
+      $('#cgExpandImg').src=photoSrc(t.photos[i],1280);
+      $('#cgExpand').classList.add('on');
+      layout();
     });
     var drag=null;
     root.addEventListener('pointerdown',function(e){
