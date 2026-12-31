@@ -1419,6 +1419,8 @@ more --ease-smooth-out: Easing
   function renderHome(){
     var el=$('#view-home');
     if(!state.trips.length){
+      /* 空态卡片里已有唯一主操作「创建第一次旅行」，页头不再重复放主按钮 */
+      $('#newTripBtn').style.display='none';
       el.innerHTML='<div class="empty"><div class="empty-art">'+ICON.image+'</div>'+
         '<h3>还没有旅行相册</h3><p>先建一次旅行，再慢慢把照片放进去</p>'+
         '<button class="sc-btn-primary" id="emptyCreate">'+ICON.plus+' 创建第一次旅行</button></div>';
@@ -1426,6 +1428,7 @@ more --ease-smooth-out: Easing
       return;
     }
     var first=!state.homeEntered;state.homeEntered=true;
+    $('#newTripBtn').style.display='';
     var html='<div class="trip-grid'+(first?'':' no-anim')+'">';
     state.trips.forEach(function(t,i){
       var cover=t.photos[t.coverIdx||0];
