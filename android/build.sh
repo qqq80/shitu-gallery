@@ -53,8 +53,16 @@ case "$(uname -s)" in
   *)
     AAPT2="$BT/aapt2"; AAPT="$BT/aapt"; ZIPALIGN="$BT/zipalign"
     D8=("$BT/d8"); APKSIGNER=("$BT/apksigner")
+    [[ -n "${D8_JAR:-}" ]] && D8=(java -cp "$D8_JAR" com.android.tools.r8.D8)
     ;;
 esac
+
+# Python：优先 python，其次 python3（CI 上通常只有 python3）
+if command -v python >/dev/null 2>&1; then PY=python
+elif command -v python3 >/dev/null 2>&1; then PY=python3
+else echo "[x] 需要 Python 3"; exit 1
+fi
+[[ -n "${PYTHON:-}" ]] && PY="$PYTHON"
 
 VC="${VERSION_CODE:-1}"
 VN="${VERSION_NAME:-1.0.0}"
@@ -77,7 +85,7 @@ fi
 # --- 签名密钥：首次生成后必须长期复用，改密钥 = 无法覆盖安装 ---
 if [[ ! -f "$KS" ]]; then
   # 首次构建随机生成密码，只落盘到 keystore.properties；源码与日志里不出现明文
-  KS_PASS="${YUEJI_KS_PASS:-$(python -c 'import secrets;print(secrets.token_hex(16))')}"
+  KS_PASS="${YUEJI_KS_PASS:-$("$PY" -c 'import secrets;print(secrets.token_hex(16))')}"
   keytool -genkeypair -v -keystore "$KS" -alias xinlecare \
     -keyalg RSA -keysize 2048 -validity 10950 \
     -storepass "$KS_PASS" -keypass "$KS_PASS" \
@@ -118,7 +126,7 @@ CLASSES=$(find "$OUT/classes" -name '*.class' | sort)
 
 echo "[6/8] 打包 classes.dex"
 cp "$OUT/base.apk" "$OUT/unsigned.apk"
-python -c "import zipfile,sys;z=zipfile.ZipFile(sys.argv[1],'a',zipfile.ZIP_DEFLATED);z.write(sys.argv[2],'classes.dex');z.close()" "$OUT/unsigned.apk" "$OUT/dex/classes.dex"
+"$PY" -c "import zipfile,sys;z=zipfile.ZipFile(sys.argv[1],'a',zipfile.ZIP_DEFLATED);z.write(sys.argv[2],'classes.dex');z.close()" "$OUT/unsigned.apk" "$OUT/dex/classes.dex"
 
 echo "[7/8] 对齐"
 "$ZIPALIGN" -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"

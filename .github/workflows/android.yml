@@ -1,0 +1,80 @@
+name: android
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: ver
+        run: |
+          set -a; . android/version.env; set +a
+          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Check tag matches version.env
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          if [ "v${{ steps.ver.outputs.name }}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} 与 android/version.env 的 v${{ steps.ver.outputs.name }} 不一致"
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "build-tools;35.0.0"
+
+      - name: Restore signing key
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then
+            echo "::error::缺少 KEYSTORE_BASE64 / KEYSTORE_PASSWORD secret，无法用同一把密钥签名"
+            exit 1
+          fi
+          mkdir -p android/keystore
+          printf '%s' "$KS_B64" | base64 -d > android/keystore/xinlecare.jks
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=xinlecare\n' "$KS_PASS" "$KS_PASS" > android/keystore/keystore.properties
+
+      - name: Build APK
+        run: |
+          # build-tools 34 自带的 D8 在新 JDK 下会报错，优先用 build-tools 35 的 d8.jar
+          D8="${ANDROID_SDK_ROOT}/build-tools/35.0.0/lib/d8.jar"
+          [ -f "$D8" ] || D8="${ANDROID_SDK_ROOT}/build-tools/34.0.0/lib/d8.jar"
+          echo "D8_JAR=$D8"
+          export D8_JAR YUEJI_REQUIRE_EXISTING_KEY=1
+          cd android
+          bash build.sh
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shitu-gallery-v${{ steps.ver.outputs.name }}
+          path: android/shitu-gallery-v*.apk
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/shitu-gallery-v*.apk
+          generate_release_notes: true

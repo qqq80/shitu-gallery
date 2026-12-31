@@ -10,7 +10,7 @@
 ## 功能
 
 - **旅行分组**：名称 / 日期 / 地点 / 封面，随时新增、编辑、删除
-- **四种展示方式**（详情页顶部一键切换）
+- **四种展示方式**（详情页底部胶囊切换）
   - 叠卡：CSS 3D 透视纵深叠卡（Depth Carousel 风格），箭头 / 拖拽 / 滚轮翻阅
   - 弧形：弯曲长廊 + 边缘渐隐（Circular Gallery 风格），点卡片展开
   - 扇形：Tilt photo gallery 动效，悬停展开、点击倾斜飞入、带角度飞回原位（含 Canvas 逐像素弯曲）
@@ -50,7 +50,7 @@
 
 - 新建旅行 → 添加照片（走文件选择器，压缩后以 base64 存 `localStorage`）
 - 适合电脑 / 手机浏览器离线看，也可直接发给别人
-- 清浏览器数据会丢，记得在「备份」页导出 JSON
+- 清浏览器数据会丢，记得在「管理」页导出 JSON
 
 ### 安卓 App
 
@@ -58,6 +58,21 @@
 2. 手机允许「安装未知来源应用」后安装（Android 8.0+）
 3. 首次「添加照片」会请求相册读取权限，选择允许访问全部照片
 4. 之后照片都从系统相册读取，App 内只存索引
+
+## 自动出包（GitHub Actions）
+
+推一个 `v*` tag 就自动构建 APK 并发布 Release：
+
+```bash
+git tag v1.2.0 && git push origin v1.2.0
+```
+
+- 工作流 `.github/workflows/android.yml`：tag 触发；也可在 Actions 页手动 Run workflow，只出构建产物不发 Release
+- tag 必须与 `android/version.env` 的 `VERSION_NAME` 一致，否则工作流直接失败
+- 签名密钥通过仓库 Secrets 提供，和本地出包是同一把 key（否则老版本无法覆盖升级）：
+  - `KEYSTORE_BASE64`：`base64 -w0 android/keystore/xinlecare.jks`（Windows 可用 `python -c "import base64,sys;print(base64.b64encode(open(sys.argv[1],'rb').read()).decode())" android/keystore/xinlecare.jks`）
+  - `KEYSTORE_PASSWORD`：`android/keystore/keystore.properties` 里的 `storePassword`
+- Secret 缺失时工作流直接报错退出，不会临时生成新密钥
 
 ## 自行构建 APK
 
