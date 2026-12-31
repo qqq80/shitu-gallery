@@ -273,6 +273,52 @@ public class MainActivity extends Activity {
             new ByteArrayInputStream(jpeg));
     }
 
+    /**
+     * 批量查询 MediaStore id 是否仍存在（分批 IN 查询，SQLite 变量上限内）。
+     * 查询失败（如权限被撤销）时按「全部存在」返回，宁可不动索引也不误删。
+     */
+    private String filterExistingIds(String csv) {
+        if (csv == null || csv.isEmpty()) return "";
+        String[] ids = csv.split(",");
+        StringBuilder out = new StringBuilder();
+        final int step = 300;
+        for (int i = 0; i < ids.length; i += step) {
+            int end = Math.min(ids.length, i + step);
+            StringBuilder sel = new StringBuilder("_id IN (");
+            List<String> args = new ArrayList<String>();
+            for (int j = i; j < end; j++) {
+                String one = ids[j].trim();
+                if (one.isEmpty()) continue;
+                if (args.size() > 0) sel.append(',');
+                sel.append('?');
+                args.add(one);
+            }
+            if (args.isEmpty()) continue;
+            sel.append(')');
+            Cursor c = null;
+            try {
+                c = getContentResolver().query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        new String[]{MediaStore.Images.Media._ID}, sel.toString(),
+                        args.toArray(new String[0]), null);
+                if (c != null) {
+                    while (c.moveToNext()) {
+                        long id = c.getLong(0);
+                        for (int j = i; j < end; j++) {
+                            if (ids[j].trim().equals(String.valueOf(id))) { out.append(id).append(','); break; }
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                return csv;
+            } finally {
+                if (c != null) c.close();
+            }
+        }
+        int len = out.length();
+        if (len > 0 && out.charAt(len - 1) == ',') out.setLength(len - 1);
+        return out.toString();
+    }
+
     private static int bucketWidth(int want) {
         if (want <= 0) return WIDTH_BUCKETS[WIDTH_BUCKETS.length - 1];
         for (int b : WIDTH_BUCKETS) if (want <= b) return b;
@@ -430,6 +476,10 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void writeMirror(String data) { mirror.write(data); }
+
+        /** 批量检查照片是否仍在系统相册：入参逗号分隔的 MediaStore id，返回仍存在的 id（逗号分隔）。 */
+        @JavascriptInterface
+        public String existingIds(String csv) { return filterExistingIds(csv); }
 
         /** 打开系统相册多选照片；结果通过 window.__onPhotosPicked 回传（只回 MediaStore id）。 */
         @JavascriptInterface

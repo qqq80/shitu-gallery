@@ -17,6 +17,8 @@
   - 海报：纵向循环海报墙（内联 vela-ui `flying-posters`，WebGL2），海报经过视口时在 3D 里翻飞、边缘渐隐；上下拖拽 / 方向键翻阅，点海报看大图；图集只保留 9 张的环形窗口（随滚动换图），不会把上百张照片拼成一张巨图；无 WebGL2 时降级为图片列表
   - 变形：着色器整屏互融（内联 vela-ui `morph-slider`，WebGL），支持融化 / 涟漪 / 剪切 / 旋涡四种变形，拖拽 / 方向键 / 圆点切换，带色散、漂移与暗角；点照片看大图；只加载当前前后 2 张的纹理（滑出即释放），圆点可横滑；无 WebGL 时降级为图片列表
   - 网格：瀑布流，适合一次看全
+- **旅行地图（离线示意）**：底栏「地图」页签，内置 Natural Earth 110m 陆地剪影（紧凑编码约 7 KB）与 449 个城市坐标，零外链可离线；编辑旅行时可搜索城市或在地图上点放/拖动图钉标位置，地图自动适配所有已标记旅行，点圆点直达对应旅行；只画陆地剪影，不画国界与行政区划
+- **失效照片清理（App 内）**：管理 › 失效照片，一键检查手机相册里已删除的照片并移除失效索引（只删索引不动原图；原生 `existingIds` 分批 IN 查询，查询失败按全部存在处理防误删）
 - **长按 / 右键操作菜单**：长按旅行卡或网格照片（桌面右键、键盘 Shift+F10 亦可）弹出 vela-ui `context-menu`，可直接编辑信息、设为封面、删除
 - **轻提示**：底部堆叠通知（vela-ui `toast-stack`），最多同时 3 条、带倒计时条、可手动关闭
 - **按压反馈**：主按钮 / 幽灵按钮 / 警示按钮带落点水波（vela-ui `ripple-button`，减弱动态时不扩散）
@@ -26,7 +28,7 @@
 - **外观**：浅色 / 深色 / 跟随系统（只换设计令牌），大字号（`html[data-bigfont]`，跟随系统字体缩放，也可在「管理 › 外观」手动开关）
 - **备份**：导出 / 导入 JSON；App 内导出保存在 `Android/data/com.xinle.gallery/files/Download/`
 - **动效克制**：保留 `prefers-reduced-motion` 回退
-- **返回键逐级返回**：页面只暴露 `window.dsBack()`，按 灯箱 → 弹层/确认框 → 弧形展开层 → 二级页 → 非首页页签 逐级消费，只有一级首页才交系统退出（见 `soft-card-design-system › references/android.md`）
+- **返回键逐级返回**：页面只暴露 `window.dsBack()`，按 灯箱 → 地图选点器 → 弹层/确认框 → 弧形展开层 → 二级页（回到来源页签）→ 非首页页签 逐级消费，只有一级首页才交系统退出（见 `soft-card-design-system › references/android.md`）
 - **界面基准**：`soft-card-design-system` v4（浅灰底 + 白色大圆角卡片 + 单一强调色 + 毛玻璃悬浮底栏），`tokens.css` 与 `soft-card.css` 原样内联进页面，视觉与系统集成用它的令牌与组件（`tokens.css` 是唯一数值来源）
 - **动效组件**：内联 [vela-ui](https://github.com/qqq80/vela-ui) v0.5.1 的 9 个组件（`depth-carousel`、`flying-posters`、`morph-slider`、`ripple-button`、`count-up`、`toast-stack`、`context-menu`、`accordion-morph`、`flip-card`）；不引入它的主题与色板，`--v-*` 令牌统一桥接到 `--ui-*`，深色 / 大字随 soft-card 一起切换；组件的触控目标、圆角与按钮外观在「页面适配」段对齐规范
 - **品牌**：应用名「拾途」，桌面图标是雾绿浅底上的扇形叠卡（自适应图标，带单色主题图标；源文件在 `android/icon/`）
