@@ -1,7 +1,7 @@
 # 拾途 · Shitu Gallery
 
 极简旅行相册：**一个可离线打开的单文件 HTML 页面**，加一个**零依赖的原生 WebView 安卓 App**。  
-按「哪次旅行」建相册、选照片、翻看，四种动效展示方式随意切换。
+按「哪次旅行」建相册、选照片、翻看，六种动效展示方式随意切换。
 
 > App 内照片**直接引用手机系统相册原图，不复制一份进 App**：相册数据里只存照片索引，几乎不占空间；删除原图后画廊对应位置会显示「原图已不在相册」。
 
@@ -10,10 +10,12 @@
 ## 功能
 
 - **旅行分组**：名称 / 日期 / 地点 / 封面，随时新增、编辑、删除
-- **四种展示方式**（详情页底部胶囊切换）
+- **六种展示方式**（详情页底部胶囊切换，窄屏可横向滑动）
   - 叠卡：3D 纵深叠卡（内联 vela-ui `depth-carousel`），拖拽 / 方向键 / 点后排切到前景，点最前面看大图
   - 弧形：弯曲长廊 + 边缘渐隐（Circular Gallery 风格），点卡片展开
   - 扇形：Tilt photo gallery 动效，悬停展开、点击倾斜飞入、带角度飞回原位（含 Canvas 逐像素弯曲）
+  - 海报：纵向循环海报墙（内联 vela-ui `flying-posters`，WebGL2），海报经过视口时在 3D 里翻飞、边缘渐隐；上下拖拽 / 方向键翻阅，点海报看大图；无 WebGL2 时降级为图片列表
+  - 变形：着色器整屏互融（内联 vela-ui `morph-slider`，WebGL），支持融化 / 涟漪 / 剪切 / 旋涡四种变形，拖拽 / 方向键 / 圆点切换，带色散、漂移与暗角；点照片看大图；无 WebGL 时降级为图片列表
   - 网格：瀑布流，适合一次看全
 - **长按 / 右键操作菜单**：长按旅行卡或网格照片（桌面右键、键盘 Shift+F10 亦可）弹出 vela-ui `context-menu`，可直接编辑信息、设为封面、删除
 - **轻提示**：底部堆叠通知（vela-ui `toast-stack`），最多同时 3 条、带倒计时条、可手动关闭
@@ -26,7 +28,7 @@
 - **动效克制**：保留 `prefers-reduced-motion` 回退
 - **返回键逐级返回**：页面只暴露 `window.dsBack()`，按 灯箱 → 弹层/确认框 → 弧形展开层 → 二级页 → 非首页页签 逐级消费，只有一级首页才交系统退出（见 `soft-card-design-system › references/android.md`）
 - **界面基准**：`soft-card-design-system` v4（浅灰底 + 白色大圆角卡片 + 单一强调色 + 毛玻璃悬浮底栏），`tokens.css` 与 `soft-card.css` 原样内联进页面，视觉与系统集成用它的令牌与组件（`tokens.css` 是唯一数值来源）
-- **动效组件**：内联 [vela-ui](https://github.com/qqq80/vela-ui) v0.5.0 的 7 个组件（`depth-carousel`、`ripple-button`、`count-up`、`toast-stack`、`context-menu`、`accordion-morph`、`flip-card`）；不引入它的主题与色板，`--v-*` 令牌统一桥接到 `--ui-*`，深色 / 大字随 soft-card 一起切换；组件的触控目标、圆角与按钮外观在「页面适配」段对齐规范
+- **动效组件**：内联 [vela-ui](https://github.com/qqq80/vela-ui) v0.5.0 的 9 个组件（`depth-carousel`、`flying-posters`、`morph-slider`、`ripple-button`、`count-up`、`toast-stack`、`context-menu`、`accordion-morph`、`flip-card`）；不引入它的主题与色板，`--v-*` 令牌统一桥接到 `--ui-*`，深色 / 大字随 soft-card 一起切换；组件的触控目标、圆角与按钮外观在「页面适配」段对齐规范
 - **零第三方依赖**：网页无任何外链资源；安卓壳不用 Gradle / AndroidX，只用 `aapt2`、`javac`、`d8`、`zipalign`、`apksigner`
 
 ## 目录结构
@@ -120,7 +122,7 @@ cd android
 
 - 扇形展示的动效参数与实现源自 [transitions.dev](https://transitions.dev) Community 的「Tilt photo gallery」配方
 - 叠卡 / 弧形展示的思路参考 [React Bits](https://www.reactbits.dev) 的 Depth Carousel 与 Circular Gallery
-- 叠卡轮播、水波按钮、数字滚动、堆叠通知、操作菜单、折叠面板、翻面卡内联自 [vela-ui](https://github.com/qqq80/vela-ui) v0.5.0（MIT）
+- 叠卡轮播、飞行海报、变形滑块、水波按钮、数字滚动、堆叠通知、操作菜单、折叠面板、翻面卡内联自 [vela-ui](https://github.com/qqq80/vela-ui) v0.5.0（MIT）
 
 ## License
 
