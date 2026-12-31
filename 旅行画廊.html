@@ -2322,8 +2322,9 @@ html[data-bigfont] .info-flip .v-flip__inner{height:240px}
 .ms-frame .v-morph__btn:focus-visible{outline:2px solid var(--ui-focus);outline-offset:2px}
 .ms-frame .v-morph__stage:focus-visible{box-shadow:inset 0 0 0 2px var(--ui-focus)}
 .ms-frame .v-morph__controls{padding:0 var(--ui-space-12)}
-.ms-frame .v-morph__dots{gap:0;bottom:2px}
-.ms-frame .v-morph__dot,.ms-frame .v-morph__dot.is-active{position:relative;width:24px;height:44px;background:none}
+.ms-frame .v-morph__dots{gap:0;bottom:2px;max-width:100%;overflow-x:auto;overflow-y:hidden;justify-content:center;justify-content:safe center;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.ms-frame .v-morph__dots::-webkit-scrollbar{display:none}
+.ms-frame .v-morph__dot,.ms-frame .v-morph__dot.is-active{position:relative;flex:0 0 24px;width:24px;height:44px;background:none}
 .ms-frame .v-morph__dot::after{
   content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;
   border-radius:var(--ui-radius-full);background:color-mix(in srgb,var(--lb-fg) 42%,transparent);
@@ -3542,33 +3543,45 @@ function initFlyingPosters(root, options = {}) {
     state.slots = slots;
     state.count = slots * o.columns;
     const total = Math.max(1, items.length);
+    const W = Math.max(1, win.len || winSize());
     const data = new Float32Array(state.count * 4);
     for (let column = 0; column < o.columns; column += 1) {
       for (let slot = 0; slot < slots; slot += 1) {
-        data.set([column, slot, (slot + column * 2) % total, 0], (column * slots + slot) * 4);
+        /* 页面适配（窗口化）：着色器拿到的是相对窗口的图集槽位号；窗口外的 slot 在屏幕外，回落到 0 */
+        const idx = (slot + column * 2) % total;
+        let cellIdx = (idx - win.start) % total;
+        if (cellIdx < 0) cellIdx += total;
+        if (win.start < 0 || cellIdx >= W) cellIdx = 0;
+        data.set([column, slot, cellIdx, 0], (column * slots + slot) * 4);
       }
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, posterBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
   };
 
-  const paintAtlas = () => {
-    const aspect = o.planeWidth / o.planeHeight;
+  const paintCell = (at) => {
     const ctx = atlas.canvas.getContext('2d');
     if (!ctx) return;
-    atlas.aspect = aspect;
+    const aspect = atlas.aspect || o.planeWidth / o.planeHeight;
+    const size = atlas.cell;
+    const x = (at % atlas.cells) * size;
+    const y = Math.floor(at / atlas.cells) * size;
+    ctx.clearRect(x, y, size, size);
+    const image = atlas.images[at];
+    if (!image) return;
+    let sw = image.naturalWidth || 1;
+    let sh = image.naturalHeight || 1;
+    if (sw / sh > aspect) sw = sh * aspect;
+    else sh = sw / aspect;
+    ctx.drawImage(image, (image.naturalWidth - sw) / 2, (image.naturalHeight - sh) / 2, sw, sh, x, y, size, size);
+  };
+
+  const paintAtlas = () => {
+    atlas.aspect = o.planeWidth / o.planeHeight;
+    const ctx = atlas.canvas.getContext('2d');
+    if (!ctx) return;
     ctx.clearRect(0, 0, atlas.canvas.width, atlas.canvas.height);
-    atlas.images.forEach((image, index) => {
-      if (!image) return;
-      const size = atlas.cell;
-      let sw = image.naturalWidth;
-      let sh = image.naturalHeight;
-      if (sw / sh > aspect) sw = sh * aspect;
-      else sh = sw / aspect;
-      const x = (index % atlas.cells) * size;
-      const y = Math.floor(index / atlas.cells) * size;
-      ctx.drawImage(image, (image.naturalWidth - sw) / 2, (image.naturalHeight - sh) / 2, sw, sh, x, y, size, size);
-    });
+    for (let at = 0; at < atlas.images.length; at += 1) paintCell(at);
     atlas.dirty = true;
   };
 
@@ -3580,29 +3593,102 @@ function initFlyingPosters(root, options = {}) {
     gl.generateMipmap(gl.TEXTURE_2D);
   };
 
-  const loadItems = (list) => {
-    const current = ++request;
-    const entries = list.map(toItem);
-    const total = Math.max(1, entries.length);
-    atlas.cells = Math.ceil(Math.sqrt(total));
-    atlas.cell = clamp(Math.floor(4096 / atlas.cells), 128, 1024);
-    atlas.canvas.width = atlas.cells * atlas.cell;
-    atlas.canvas.height = atlas.cells * atlas.cell;
-    atlas.images = entries.map(() => null);
+  /* 页面适配（窗口化）：上游把所有 items 拼成一张 cells×cells 图集并同时加载全部图片
+     （173 张 → 4088×4088 画布 ≈ 67MB，还要 173 张 720px 图同时解码）。
+     改成环形窗口：图集固定 WIN_MAX 个槽位，槽位号 = 真实索引 % W，滚动时只换进出窗口的槽位 */
+  const ATLAS_MAX = 2048;
+  const WIN_MAX = 9;
+  const win = { start: -1, len: 0, owner: [] };
+  const winSize = () => Math.min(Math.max(1, items.length), WIN_MAX);
+
+  const loadCell = (at, idx) => {
+    const entry = toItem(items[idx]);
+    const token = request;
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.decoding = 'async';
+    image.onload = () => {
+      if (!alive || token !== request || win.owner[at] !== idx) return;
+      atlas.images[at] = image;
+      paintCell(at);
+      atlas.dirty = true;
+      wake();
+    };
+    image.src = entry.image || '';
+  };
+
+  const applyWindow = (start) => {
+    const total = Math.max(1, items.length);
+    const W = winSize();
+    const cells = Math.ceil(Math.sqrt(W));
+    const cell = clamp(Math.floor(ATLAS_MAX / cells), 128, 1024);
+    const resized = win.len !== W || atlas.cells !== cells || atlas.cell !== cell;
+    const oldOwner = win.owner;
+    const oldImages = atlas.images;
+    if (resized) {
+      win.len = W;
+      atlas.cells = cells;
+      atlas.cell = cell;
+      atlas.canvas.width = cells * cell;
+      atlas.canvas.height = cells * cell;
+      win.owner = [];
+      atlas.images = [];
+    }
+    if (!resized && win.start === start) return;
+    /* 槽位 = 相对窗口的偏移 0..W-1；窗口平移时槽位整体跟着挪，只重排已有图片、不重新下载 */
+    const owner = new Array(W).fill(-1);
+    const images = new Array(W).fill(null);
+    for (let k = 0; k < W; k += 1) {
+      const idx = (start + k) % total;
+      owner[k] = idx;
+      if (oldOwner.length === W) {
+        for (let j = 0; j < W; j += 1) {
+          if (oldOwner[j] === idx && oldImages[j]) { images[k] = oldImages[j]; break; }
+        }
+      }
+    }
+    win.start = start;
+    win.owner = owner;
+    atlas.images = images;
     paintAtlas();
     state.layoutKey = '';
-    entries.forEach((entry, index) => {
-      const image = new Image();
-      image.crossOrigin = 'anonymous';
-      image.decoding = 'async';
-      image.onload = () => {
-        if (!alive || current !== request) return;
-        atlas.images[index] = image;
-        paintAtlas();
-        wake();
-      };
-      image.src = entry.image || '';
-    });
+    for (let k = 0; k < W; k += 1) {
+      if (!images[k] && owner[k] >= 0) loadCell(k, owner[k]);
+    }
+  };
+
+  const syncWindow = (force) => {
+    const total = Math.max(1, items.length);
+    const W = winSize();
+    const half = Math.floor(W / 2);
+    if (total <= W) {
+      if (force || win.len !== W || win.start !== 0) applyWindow(0);
+      return;
+    }
+    const { spacing } = metrics();
+    const span = Math.max(total, state.slots || total);
+    const centerSlot = Math.round(state.scroll / Math.max(spacing, 1e-6) + span / 2 - 0.5);
+    const centerIdx = ((centerSlot % total) + total) % total;
+    if (force || win.len !== W || win.start < 0) {
+      applyWindow(((centerIdx - half) % total + total) % total);
+      return;
+    }
+    const curCenter = (win.start + half) % total;
+    let dist = centerIdx - curCenter;
+    if (dist > total / 2) dist -= total;
+    if (dist < -total / 2) dist += total;
+    if (Math.abs(dist) > 2) applyWindow(((centerIdx - half) % total + total) % total);
+  };
+
+  const loadItems = (list) => {
+    request += 1;
+    items = list;
+    win.len = 0;
+    win.start = -1;
+    win.owner = [];
+    atlas.images = [];
+    state.layoutKey = '';
+    syncWindow(true);
     wake();
   };
 
@@ -3685,6 +3771,7 @@ function initFlyingPosters(root, options = {}) {
     const reduce = isReduce();
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
     last = now;
+    syncWindow();
     layout();
     if (atlas.aspect !== o.planeWidth / o.planeHeight) paintAtlas();
     if (atlas.dirty) uploadAtlas();
@@ -3782,6 +3869,7 @@ function initFlyingPosters(root, options = {}) {
     canvas.width = Math.round(state.width * state.dpr);
     canvas.height = Math.round(state.height * state.dpr);
     state.layoutKey = '';
+    syncWindow();
     layout();
     render();
     wake();
@@ -4164,6 +4252,7 @@ function initMorphSlider(root, options = {}) {
   const prevBtn = root.querySelector('.v-morph__btn--prev');
   const nextBtn = root.querySelector('.v-morph__btn--next');
   const dotEls = Array.from(root.querySelectorAll('.v-morph__dot'));
+  const dotsBox = root.querySelector('.v-morph__dots');
 
   const reduceQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   const isReduced = () =>
@@ -4264,55 +4353,92 @@ function initMorphSlider(root, options = {}) {
     return tex;
   };
 
+  /* 页面适配（窗口化）：上游一次加载全部 items 的高清纹理（1280px 一张 4–8MB，
+     三代相册 173 张 → 近 1GB 显存，手机上必然 OOM / 花屏）。改成只保留当前索引两侧
+     MORPH_SPAN 张的纹理窗口，滑出窗口的纹理立刻释放回 4×4 占位 */
+  const MORPH_SPAN = 2;
   const textures = [];
   const sizes = [];
   for (let i = 0; i < Math.max(1, count); i += 1) {
     textures.push(makePlaceholder());
     sizes.push([1, 1]);
   }
-  let request = 0;
+  const loaded = new Array(Math.max(1, count)).fill(false);
+  const loading = new Array(Math.max(1, count)).fill(false);
+  const wanted = new Array(Math.max(1, count)).fill(false);
   let alive = true;
+  let itemsRev = 0;
+
+  const releaseTexture = (i) => {
+    wanted[i] = false;
+    if (!loaded[i]) return;
+    gl.deleteTexture(textures[i]);
+    textures[i] = makePlaceholder();
+    sizes[i] = [1, 1];
+    loaded[i] = false;
+  };
+
+  const loadOne = (i, rev) => {
+    if (loaded[i] || loading[i] || !items[i] || !items[i].image) return;
+    loading[i] = true;
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.decoding = 'async';
+    image.onload = () => {
+      loading[i] = false;
+      if (!alive || rev !== itemsRev || !wanted[i]) return;
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      const old = textures[i];
+      textures[i] = tex;
+      if (old) gl.deleteTexture(old);
+      sizes[i] = [image.naturalWidth || 1, image.naturalHeight || 1];
+      loaded[i] = true;
+      if (i === index) {
+        gl.useProgram(program);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, textures[index]);
+        gl.uniform1i(U.tCurrent, 0);
+        gl.uniform2f(U.uCurrentSize, sizes[index][0], sizes[index][1]);
+        if (!animating && !dragging) {
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, textures[index]);
+          gl.uniform1i(U.tNext, 1);
+          gl.uniform2f(U.uNextSize, sizes[index][0], sizes[index][1]);
+        }
+      }
+      needsRender = true;
+      wake();
+    };
+    image.onerror = () => {
+      loading[i] = false;
+    };
+    image.src = items[i].image;
+  };
+
+  const ensureWindow = (center) => {
+    if (!count) return;
+    const n = Math.max(1, count);
+    const keep = new Set();
+    for (let d = -MORPH_SPAN; d <= MORPH_SPAN; d += 1) keep.add(wrapIndex(center + d, n));
+    for (let i = 0; i < n; i += 1) {
+      if (!keep.has(i)) releaseTexture(i);
+    }
+    keep.forEach((i) => {
+      wanted[i] = true;
+      loadOne(i, itemsRev);
+    });
+  };
 
   const loadTextures = () => {
-    const token = ++request;
-    items.forEach((item, i) => {
-      if (!item.image) return;
-      const image = new Image();
-      image.crossOrigin = 'anonymous';
-      image.decoding = 'async';
-      image.onload = () => {
-        if (!alive || token !== request) return;
-        const tex = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-        const old = textures[i];
-        textures[i] = tex;
-        if (old) gl.deleteTexture(old);
-        sizes[i] = [image.naturalWidth || 1, image.naturalHeight || 1];
-        if (i === index) {
-          gl.useProgram(program);
-          gl.activeTexture(gl.TEXTURE0);
-          gl.bindTexture(gl.TEXTURE_2D, textures[index]);
-          gl.uniform1i(U.tCurrent, 0);
-          gl.uniform2f(U.uCurrentSize, sizes[index][0], sizes[index][1]);
-          if (!animating && !dragging) {
-            gl.activeTexture(gl.TEXTURE1);
-            gl.bindTexture(gl.TEXTURE_2D, textures[index]);
-            gl.uniform1i(U.tNext, 1);
-            gl.uniform2f(U.uNextSize, sizes[index][0], sizes[index][1]);
-          }
-        }
-        needsRender = true;
-        wake();
-      };
-      image.onerror = () => {};
-      image.src = item.image;
-    });
+    itemsRev += 1;
+    ensureWindow(index);
   };
 
   /* ---------- engine state ---------- */
@@ -4421,11 +4547,16 @@ function initMorphSlider(root, options = {}) {
       dot.classList.toggle('is-active', i === idx);
       dot.setAttribute('aria-current', i === idx ? 'true' : 'false');
     });
+    /* 页面适配：照片多时圆点超出容器可横滑，当前点滚到中间 */
+    if (dotsBox && dotEls[idx] && dotsBox.scrollWidth > dotsBox.clientWidth) {
+      dotsBox.scrollLeft = dotEls[idx].offsetLeft - (dotsBox.clientWidth - dotEls[idx].offsetWidth) / 2;
+    }
   };
 
   const announce = (idx) => {
     if (idx === shownIndex) return;
     shownIndex = idx;
+    ensureWindow(idx); /* 页面适配：窗口随当前索引移动 */
     syncDom(idx);
     if (typeof o.onIndexChange === 'function') o.onIndexChange(idx, items[idx]);
     scheduleAuto();
@@ -4742,7 +4873,7 @@ function initMorphSlider(root, options = {}) {
       '<p class="dc-hint">左右拖拽切换 · 点照片看大图</p>';
     var root=$('#morphRoot');
     msApi=initMorphSlider(root,{
-      items:t.photos.map(function(p,i){return {image:photoSrc(p,1280),alt:'照片 '+(i+1)}}),
+      items:t.photos.map(function(p,i){return {image:photoSrc(p,1024),alt:'照片 '+(i+1)}}),
       transition:'melt',radius:16,intensity:.55,scale:2.4,aberration:.3,drift:.35,
       showCaptions:false,showControls:true,showIndicators:true,loop:true,
       overlayColor:'var(--lb-bg)',
@@ -4910,17 +5041,50 @@ function initMorphSlider(root, options = {}) {
       '<header class="g-head"><h2 class="g-title">旅行相册</h2><p class="g-meta">'+n+' 张照片</p></header>'+
       '<div class="g-viewport">'+
       '<button type="button" class="g-nav g-prev" aria-label="上一张">'+CHEV_L+'</button>'+
-      '<div class="g-stack" aria-label="Card stack">';
-    t.photos.forEach(function(p,i){
-      html+='<button type="button" class="g-card" data-index="'+i+'" data-title="照片 '+(i+1)+'" aria-label="打开 照片 '+(i+1)+'">'+
-        '<img src="'+photoSrc(p,640)+'" alt="" width="128" height="160"></button>';
-    });
-    html+='</div><button type="button" class="g-nav g-next" aria-label="下一张">'+CHEV_R+'</button></div>'+
+      '<div class="g-stack" aria-label="Card stack"></div>'+
+      '<button type="button" class="g-nav g-next" aria-label="下一张">'+CHEV_R+'</button></div>'+
       '<div class="g-hint">点最前面的照片看大图 · 两侧翻页</div></section>';
     stage.innerHTML=html;
 
     var stack=stage.querySelector('.g-stack');
-    var cards=[].slice.call(stack.querySelectorAll('.g-card'));
+    /* 页面适配（窗口化）：三代相册常有两三百张照片，上游一次挂出全部 .g-card，
+       两三百张 640px 图片同时解码（手机 WebView 内存吃紧 / 合成器丢 tile）。
+       改成只挂 front 前后各 FAN_SPAN 张，翻页时滚动替换；窗口外的卡原本就是 opacity:0 的 .is-out，
+       所以视觉与原来一致 */
+    var FAN_SPAN=4;
+    var cards=new Array(n);
+    function makeFanCard(i){
+      var b=document.createElement('button');
+      b.type='button';b.className='g-card';b.dataset.index=i;b.dataset.title='照片 '+(i+1);
+      b.setAttribute('aria-label','打开 照片 '+(i+1));
+      b.innerHTML='<img src="'+photoSrc(t.photos[i],640)+'" alt="" width="128" height="160" loading="lazy" decoding="async">';
+      b.addEventListener('click',function(){
+        if(!b.classList.contains('is-front')){
+          if(b.classList.contains('is-out'))return;
+          go(b._d);
+          return;
+        }
+        openPhoto(b);
+      });
+      return b;
+    }
+    function ensureFanCards(){
+      var span=n<=FAN_SPAN*2+1?Math.floor(n/2):FAN_SPAN;
+      var keep={};
+      for(var d=-span;d<=span;d++){keep[((front+d)%n+n)%n]=1}
+      for(var j=0;j<n;j++){
+        if(cards[j]&&!keep[j]){
+          if(cards[j].parentNode)cards[j].parentNode.removeChild(cards[j]);
+          cards[j]=null;
+        }
+      }
+      for(var k in keep){
+        k=+k;
+        if(cards[k])continue;
+        cards[k]=makeFanCard(k);
+        stack.appendChild(cards[k]);
+      }
+    }
     var prev=stage.querySelector('.g-prev');
     var next=stage.querySelector('.g-next');
     var openCard=null,closeTimer=null,pointerInside=false;
@@ -4935,13 +5099,17 @@ function initMorphSlider(root, options = {}) {
     };
 
     function layout(){
+      ensureFanCards();
       cards.forEach(function(card,i){
+        if(!card)return;
         /* 相对 front 的环形偏移，范围 [-floor(n/2), ceil(n/2)-1]；
            旧写法在只有 2 张照片时会得到 -2/-1，导致没有一张是 .is-front */
         var k=((i-front)%n+n)%n;
         if(k>n/2)k-=n;
         var out=Math.abs(k)>1;
         var s=SLOTS[out?(k<0?'l':'r'):String(k)];
+        var fresh=card._d===undefined;
+        if(fresh)card.style.transition='none';
         if(card._d!==undefined&&Math.abs(k-card._d)>2){
           card.style.transition='none';
           void card.offsetWidth;
@@ -4958,8 +5126,8 @@ function initMorphSlider(root, options = {}) {
         card.classList.toggle('is-front',k===0);
         card.classList.toggle('is-out',out);
         card.tabIndex=k===0?0:-1;
-        if(k===0)card.removeAttribute('aria-hidden');
-        else card.setAttribute('aria-hidden','true');
+        card.setAttribute('aria-hidden',k===0?'false':'true');
+        if(fresh){void card.offsetWidth;card.style.transition=''}
       });
       state.fanFront=front;
     }
@@ -4976,10 +5144,10 @@ function initMorphSlider(root, options = {}) {
     });
 
     function go(step){
-      var hadFocus=cards.indexOf(document.activeElement)!==-1;
+      var hadFocus=stack.contains(document.activeElement);
       front=(front+step+n)%n;
       layout();
-      if(hadFocus)cards[front].focus({preventScroll:true});
+      if(hadFocus&&cards[front])cards[front].focus({preventScroll:true});
     }
     prev.addEventListener('click',function(){go(-1)});
     next.addEventListener('click',function(){go(1)});
@@ -5231,17 +5399,6 @@ function initMorphSlider(root, options = {}) {
       closePhoto();
       return true;
     };
-
-    cards.forEach(function(c){
-      c.addEventListener('click',function(){
-        if(!c.classList.contains('is-front')){
-          if(c.classList.contains('is-out'))return;
-          go(c._d);
-          return;
-        }
-        openPhoto(c);
-      });
-    });
 
     card.addEventListener('click',closePhoto);
     lb.addEventListener('click',function(e){if(e.target===lb)closePhoto()});
