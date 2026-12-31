@@ -22,7 +22,8 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:hardwareAccelerated="true"
         android:usesCleartextTraffic="false"
-        android:supportsRtl="true">
+        android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="false">
 
         <activity
             android:name=".MainActivity"

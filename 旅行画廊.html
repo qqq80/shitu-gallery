@@ -968,6 +968,7 @@ img.miss{visibility:hidden}
       root.classList.toggle('open',state.cgOpen);
     }
     function closeExpand(){state.cgOpen=false;$('#cgExpand').classList.remove('on');layout()}
+    window.__cgCloseExpand=closeExpand;
     $('#cgClose').onclick=closeExpand;
     $('#cgExpand').onclick=closeExpand;
     $('#cgExpandImg').onclick=function(e){
@@ -1027,7 +1028,7 @@ img.miss{visibility:hidden}
 
   /* ---------- 扇形：Tilt photo gallery（transitions.dev Community） ---------- */
   var fanCleanup=null;
-  function fanReset(){if(fanCleanup){fanCleanup();fanCleanup=null}}
+  function fanReset(){if(fanCleanup){fanCleanup();fanCleanup=null}window.__fanClose=null}
 
   function renderFan(t,stage){
     fanReset();
@@ -1367,6 +1368,11 @@ img.miss{visibility:hidden}
         if(thumb.classList.contains('is-front'))thumb.focus({preventScroll:true});
       },dur);
     }
+    window.__fanClose=function(){
+      if(!openCard)return false;
+      closePhoto();
+      return true;
+    };
 
     cards.forEach(function(c){
       c.addEventListener('click',function(){
@@ -1424,7 +1430,7 @@ img.miss{visibility:hidden}
       '<button class="btn-ghost" id="importBtn">导入备份</button></div></div>'+
       '<div class="panel"><h3>清空</h3><p>清空会移除全部旅行与照片索引，手机相册里的原图不受影响。建议先导出备份。</p>'+
       '<div class="backup-actions"><button class="btn-ghost btn-danger" id="clearBtn">清空全部</button></div></div>'+
-      '<div class="panel about"><div class="about-mark">'+ICON.image+'</div><div class="about-txt"><b>拾途 · 旅行画廊</b><span>v1.2.0 · 单文件 HTML · 可离线使用</span></div></div>';
+      '<div class="panel about"><div class="about-mark">'+ICON.image+'</div><div class="about-txt"><b>拾途 · 旅行画廊</b><span>v1.2.1 · 单文件 HTML · 可离线使用</span></div></div>';
     $('#exportBtn').onclick=function(){
       var blob=new Blob([JSON.stringify({v:1,exportedAt:new Date().toISOString(),trips:state.trips},null,2)],{type:'application/json'});
       var a=document.createElement('a');a.href=URL.createObjectURL(blob);
@@ -1507,6 +1513,23 @@ img.miss{visibility:hidden}
     }
   };
   window.__onPickDenied=function(){toast('需要允许访问相册才能添加照片')};
+
+  /* 系统返回键：按层级逐级返回；返回 true 表示已消费（原生 MainActivity 据此决定是否退出） */
+  window.__yuejiBack=function(){
+    if(document.querySelector('.lb.is-open')&&typeof window.__fanClose==='function'){
+      if(window.__fanClose())return true;
+    }
+    if($('#lightbox').classList.contains('open')){closeLightbox();return true}
+    if(state.cgOpen||$('#cgExpand').classList.contains('on')){
+      if(typeof window.__cgCloseExpand==='function')window.__cgCloseExpand();
+      else{state.cgOpen=false;$('#cgExpand').classList.remove('on')}
+      return true;
+    }
+    if($('#sheetMask').classList.contains('open')){closeSheet();return true}
+    if(state.view==='detail'){setView('home');return true}
+    if(state.view==='backup'){setView('home');return true}
+    return false;
+  };
   function compress(file){
     return new Promise(function(resolve,reject){
       var fr=new FileReader();
