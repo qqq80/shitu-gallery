@@ -10,10 +10,12 @@ import android.content.ContentUris;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -74,6 +76,11 @@ public class MainActivity extends Activity {
     /** 缩略图宽度档位：请求宽度向上取整到档位，同一档位共用 LRU 缓存。 */
     private static final int[] WIDTH_BUCKETS = { 240, 400, 640, 960, 1280, 1600, 2560 };
     private static final int PHOTO_CACHE_ENTRIES = 36;
+    /** 与页面令牌一致：--ui-bg 浅色 / 深色，用于窗口与 WebView 底色，消除冷启动闪屏。 */
+    private static final String BG_LIGHT = "#F4F6F5";
+    private static final String BG_DARK = "#0F1210";
+    /** 系统字体缩放达到该值进入大字模式（页面 html[data-bigfont]）。 */
+    private static final float BIGFONT_SCALE = 1.15f;
 
     private WebView web;
     private MirrorStore mirror;
@@ -96,21 +103,44 @@ public class MainActivity extends Activity {
     }
 
     private void setupWindow() {
+        applyChrome(isNight());
+    }
+
+    /** 系统是否深色模式。 */
+    private boolean isNight() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+            == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** 系统字体是否调到大字档。 */
+    private boolean isBigFont() {
+        return getResources().getConfiguration().fontScale >= BIGFONT_SCALE;
+    }
+
+    /**
+     * 沉浸式 + 深浅色外观同步：
+     *  状态栏 / 导航栏透明，页面背景铺到屏幕边缘（安全区留给页面 env(safe-area-inset-*)）；
+     *  浅色用深色系统栏图标，深色用浅色图标；窗口与 WebView 底色跟随令牌 --ui-bg。
+     */
+    private void applyChrome(boolean night) {
         Window w = getWindow();
-        // 沉浸式：状态栏与导航栏透明，页面背景一直铺到屏幕边缘，
-        // 顶部/底部的安全区由页面 CSS 的 env(safe-area-inset-*) 留白承担。
         w.setStatusBarColor(Color.TRANSPARENT);
         w.setNavigationBarColor(Color.TRANSPARENT);
+        int bg = Color.parseColor(night ? BG_DARK : BG_LIGHT);
+        w.setBackgroundDrawable(new ColorDrawable(bg));
+        if (web != null) web.setBackgroundColor(bg);
         View d = w.getDecorView();
         int flags = d.getSystemUiVisibility()
             | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN      // 内容延伸到状态栏下方
             | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION // 内容延伸到导航栏下方
             | View.SYSTEM_UI_FLAG_LAYOUT_STABLE;         // 布局不随系统栏显隐跳动
         if (Build.VERSION.SDK_INT >= 23) {
-            flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;      // 浅色背景 → 深色图标
+            if (night) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            else flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
         }
         if (Build.VERSION.SDK_INT >= 26) {
-            flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;  // 浅色背景 → 深色图标
+            if (night) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            else flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         }
         d.setSystemUiVisibility(flags);
     }
@@ -135,7 +165,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         }
-        web.setBackgroundColor(Color.parseColor("#fdf7f9"));
+        web.setBackgroundColor(Color.parseColor(isNight() ? BG_DARK : BG_LIGHT));
         web.addJavascriptInterface(new Bridge(), "YuejiBridge");
         web.setWebChromeClient(new WebChromeClient() {
             // WebView 默认不会打开系统文件选择器；按网页 accept 类型区分备份 JSON 与背景图片
@@ -348,6 +378,15 @@ public class MainActivity extends Activity {
         String bootSrc = readAsset("boot.js");
         if (bootSrc == null) bootSrc = "";
         pageCache = PageInjector.inject(html, bootSrc, mirror.readValid());
+        // 系统深浅色 / 字体缩放写进 <html> 属性：页面首屏直接按它切令牌（无闪屏），
+        // 页面脚本读到后作为「跟随系统」的值，用户手动选择再覆盖。
+        String htmlTag = "<html lang=\"zh-CN\" data-theme=\"" + (isNight() ? "dark" : "light") + "\""
+            + (isBigFont() ? " data-bigfont" : "") + ">";
+        String plainTag = "<html lang=\"zh-CN\">";
+        int hi = pageCache.indexOf(plainTag);
+        if (hi >= 0) {
+            pageCache = pageCache.substring(0, hi) + htmlTag + pageCache.substring(hi + plainTag.length());
+        }
         // 沉浸式兜底：WebView 里 env(safe-area-inset-*) 常取不到值，
         // 注入真实系统栏高度到 CSS 变量，页面用 max() 取较大者，避免内容被遮挡。
         String insets = "<style>:root{--sbh:" + systemBarHeight("status_bar_height")
@@ -397,6 +436,15 @@ public class MainActivity extends Activity {
         public void pickPhotos() {
             runOnUiThread(new Runnable() {
                 @Override public void run() { startPickFlow(); }
+            });
+        }
+
+        /** 页面主题变化（用户手动切换 / 跟随系统）时同步系统栏图标与窗口底色。 */
+        @JavascriptInterface
+        public void setTheme(final String theme) {
+            final boolean night = "dark".equals(theme);
+            runOnUiThread(new Runnable() {
+                @Override public void run() { applyChrome(night); }
             });
         }
 
@@ -624,13 +672,29 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
     }
 
+    /**
+     * 系统深浅色 / 字体缩放切换（Activity 声明了 uiMode 的 configChanges，不会重建）：
+     * 把新的系统值交给页面，页面按自己的偏好重算令牌并回写系统栏外观。
+     */
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (web == null) return;
+        boolean night = (newConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK)
+            == Configuration.UI_MODE_NIGHT_YES;
+        boolean big = newConfig.fontScale >= BIGFONT_SCALE;
+        web.evaluateJavascript("window.__dsApplySystem&&window.__dsApplySystem('"
+            + (night ? "dark" : "light") + "'," + big + ")", null);
+    }
+
     @Override
     public void onBackPressed() {
         if (web == null) { exitApp(); return; }
         if (backPending) return;
         backPending = true;
+        // 唯一返回入口：window.dsBack()（见 soft-card-design-system / references/android.md › 返回键约定）
         web.evaluateJavascript(
-            "(function(){try{return window.__yuejiBack?String(window.__yuejiBack()):'false';}catch(e){return 'false';}})()",
+            "(function(){try{return window.dsBack?String(window.dsBack()):'false';}catch(e){return 'false';}})()",
             new ValueCallback<String>() {
                 @Override public void onReceiveValue(String value) {
                     backPending = false;

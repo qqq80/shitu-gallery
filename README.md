@@ -17,8 +17,11 @@
   - 网格：瀑布流，适合一次看全
 - **相册引用模式**（App 内）：调起系统相册多选，照片只记录 `MediaStore` id；原生按宽度档位（240/400/640/960/1280/1600/2560）解码缩放后经 `/photo/{id}?w=N` 路由提供，带内存 LRU 缓存
 - **兼容旧数据**：早期版本内嵌的 base64 照片照常显示，可与引用照片混排
+- **外观**：浅色 / 深色 / 跟随系统（只换设计令牌），大字号（`html[data-bigfont]`，跟随系统字体缩放，也可在「管理 › 外观」手动开关）
 - **备份**：导出 / 导入 JSON；App 内导出保存在 `Android/data/com.xinle.gallery/files/Download/`
 - **动效克制**：保留 `prefers-reduced-motion` 回退
+- **返回键逐级返回**：页面只暴露 `window.dsBack()`，按 灯箱 → 弹层/确认框 → 弧形展开层 → 二级页 → 非首页页签 逐级消费，只有一级首页才交系统退出（见 `soft-card-design-system › references/android.md`）
+- **界面基准**：`soft-card-design-system` v4（浅灰底 + 白色大圆角卡片 + 单一强调色 + 毛玻璃悬浮底栏），`tokens.css` 与 `soft-card.css` 原样内联进页面，视觉与系统集成用它的令牌与组件（`tokens.css` 是唯一数值来源）
 - **零第三方依赖**：网页无任何外链资源；安卓壳不用 Gradle / AndroidX，只用 `aapt2`、`javac`、`d8`、`zipalign`、`apksigner`
 
 ## 目录结构
@@ -101,8 +104,9 @@ cd android
 ## 数据与隐私
 
 - 全部数据只存在本机，不联网、不上传
-- 网页版：`localStorage['gallery.v1']`
+- 网页版：`localStorage['gallery.v1']`（外观偏好另存 `gallery.theme` / `gallery.bigfont`）
 - App 版：WebView `localStorage` + 原生镜像 `filesDir/gallery/mirror.json`（含 3 份快照，异常时自动恢复）
+- **外观同步（App 内）**：系统深色 / 字体缩放由壳写进 `<html>` 的 `data-theme` / `data-bigfont`，页面首屏直接出对应令牌；用户在「管理 › 外观」手动选择后，页面通过 `YuejiBridge.setTheme()` 让壳同步状态栏图标与窗口底色。壳不使用 `setForceDark`，`textZoom` 固定 100
 - **引用模式**：相册只记录照片的 `MediaStore` id 和宽高，照片本体不写入 App。卸载 App 不会删除相册原图；反过来，在系统相册删除原图后，画廊里对应照片会显示占位
 - 备份 JSON 保存的是旅行信息与照片索引：**换手机后照片索引不会自动对应**，需要迁移照片本体时请另行导出原图
 - 权限：仅「读取相册照片」（Android 13+ 为 `READ_MEDIA_IMAGES`，Android 12 及以下为 `READ_EXTERNAL_STORAGE`）
