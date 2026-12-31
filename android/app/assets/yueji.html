@@ -765,15 +765,6 @@ body[data-view="detail"] .topbar{display:none}
 .lb-foot button{min-height:44px;padding:0 18px;border-radius:var(--ui-radius-full);background:var(--lb-chip);color:var(--lb-fg);font-size:var(--ui-fs-sm);font-weight:600}
 .lb-foot button.danger{color:var(--lb-danger)}
 
-/* ---------- 轻提示 ---------- */
-.toast{
-  position:fixed;left:50%;bottom:calc(98px + max(env(safe-area-inset-bottom),var(--nbh,0px)));
-  transform:translateX(-50%) translateY(12px);z-index:var(--ui-z-toast);max-width:88vw;
-  padding:10px 18px;border-radius:var(--ui-radius-full);background:var(--ui-ink);color:var(--ui-surface);
-  font-size:var(--ui-fs-sm);font-weight:600;box-shadow:var(--ui-shadow-lg);opacity:0;pointer-events:none;
-  transition:opacity var(--ui-dur-fast) var(--ui-ease-standard),transform var(--ui-dur-fast) var(--ui-ease-standard);
-}
-.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
 /* ---------- 原图缺失（相册里已删除 / 换机导入）时的占位 ---------- */
 img.miss{visibility:hidden}
@@ -784,43 +775,6 @@ img.miss{visibility:hidden}
 }
 .lightbox.missing::after{background:none;color:var(--lb-fg-muted);font-size:var(--ui-fs-sm);z-index:2}
 .photo-item.missing{min-height:150px}
-
-/* ============================================================
-   Depth Carousel（3D 纵深叠卡，复刻 React Bits DepthCarousel）
-   ============================================================ */
-.dc{
-  position:relative;height:min(410px,56vh);perspective:1400px;perspective-origin:50% 45%;
-  touch-action:pan-y;overflow:hidden;overflow:clip;border-radius:var(--ui-radius-lg);
-  margin-bottom:var(--ui-space-12);user-select:none;
-  background:radial-gradient(ellipse at 50% 42%,var(--ui-surface) 0%,var(--ui-surface-muted) 100%);
-}
-.dc-stage{position:absolute;inset:0;transform-style:preserve-3d}
-.dc-card{
-  position:absolute;left:50%;top:46%;transform-style:preserve-3d;overflow:hidden;border-radius:var(--ui-radius-md);
-  background:var(--ui-surface);box-shadow:var(--ui-shadow-lg);cursor:pointer;
-  transition:transform .62s cubic-bezier(.22,1,.36,1),opacity .5s,filter .5s;
-}
-.dc.dragging .dc-card{transition:none}
-.dc-card img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
-.dc-tint{position:absolute;inset:0;background:var(--lb-bg);opacity:0;pointer-events:none;transition:opacity .5s}
-.dc-arrow{
-  position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;
-  background:color-mix(in srgb,var(--ui-surface) 88%,transparent);color:var(--ui-ink);
-  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
-  display:grid;place-items:center;z-index:3000;box-shadow:var(--ui-shadow-md);
-}
-.dc-arrow:active{transform:translateY(-50%) scale(.92)}
-.dc-arrow.left{left:10px}.dc-arrow.right{right:10px}
-.dc-arrow svg{width:18px;height:18px}
-.dc-dots{position:absolute;bottom:2px;left:0;right:0;display:flex;justify-content:center;gap:2px;z-index:3000}
-.dc-dot{position:relative;width:24px;height:44px;padding:0;background:none}
-.dc-dot::after{
-  content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;
-  border-radius:var(--ui-radius-full);background:color-mix(in srgb,var(--ui-ink) 22%,transparent);
-  transition:width var(--ui-dur-base) var(--ui-ease-standard),margin var(--ui-dur-base) var(--ui-ease-standard),background var(--ui-dur-fast) var(--ui-ease-standard);
-}
-.dc-dot.on::after{width:20px;margin-left:-10px;background:var(--ui-primary)}
-.dc-hint{position:absolute;bottom:44px;left:0;right:0;text-align:center;font-size:var(--ui-fs-caption);color:var(--ui-ink-3);z-index:3000;pointer-events:none}
 
 /* ============================================================
    Circular Gallery（弧形长廊，复刻 React Bits CircularGallery）
@@ -1170,6 +1124,890 @@ more --ease-smooth-out: Easing
   .t-opentilt-card,
   .t-opentilt-card.is-open { animation: none !important; transition: none !important; }
 }
+
+/* ============================================================
+   vela-ui 组件令牌桥（qqq80/vela-ui v0.5.0）
+   组件 CSS 原样内联在下方；这里只把 --v-* 映射到 soft-card 的 --ui-*，
+   不引入 vela 自带主题/色板，深色与大字号跟着 data-theme / data-bigfont 一起走。
+   时长保持秒值（--ui-dur-* 原样），组件脚本读令牌时统一换算成毫秒。
+   ============================================================ */
+:root{
+  --v-bg:var(--ui-bg); --v-surface:var(--ui-surface); --v-surface-2:var(--ui-surface-muted);
+  --v-border:var(--ui-line); --v-border-strong:var(--ui-line-strong);
+  --v-text:var(--ui-ink); --v-muted:var(--ui-ink-3);
+  --v-accent:var(--ui-primary-strong); --v-accent-ink:var(--ui-on-primary);
+  --v-accent-2:var(--ui-info); --v-success:var(--ui-primary); --v-danger:var(--ui-warn-ink); --v-warning:var(--ui-gold-ink);
+  --v-dur-1:var(--ui-dur-press); --v-dur-2:var(--ui-dur-fast); --v-dur-3:var(--ui-dur-base); --v-dur-4:var(--ui-dur-slow);
+  --v-ease-out:var(--ui-ease-emphasized); --v-ease-spring:var(--ui-ease-spring);
+  --v-r-1:var(--ui-radius-sm); --v-r-2:var(--ui-radius-md); --v-r-3:var(--ui-radius-lg); --v-r-4:var(--ui-radius-lg); --v-r-full:var(--ui-radius-full);
+  --v-s-1:var(--ui-space-4); --v-s-2:var(--ui-space-8); --v-s-3:var(--ui-space-12); --v-s-4:var(--ui-space-16);
+  --v-s-5:var(--ui-space-20); --v-s-6:var(--ui-space-24); --v-s-7:var(--ui-space-32);
+  --v-shadow-1:var(--ui-shadow-sm); --v-shadow-2:var(--ui-shadow-md); --v-shadow-3:var(--ui-shadow-lg);
+  --v-dist-1:2px; --v-dist-2:6px; --v-dist-3:14px; --v-dist-4:28px;
+  --v-blur-1:3px; --v-blur-2:6px; --v-blur-3:12px;
+  --v-scale-1:.97; --v-scale-2:.92; --v-scale-3:1.04;
+  --v-stagger:70ms;
+}
+
+/* ----- vela-ui · ripple-button（registry/ripple-button/ripple-button.css 原样内联） ----- */
+/* Vela UI · ripple-button
+   Dependencies: tokens only. Variants: solid | ghost */
+
+.v-ripple {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--v-s-2);
+  padding: 11px 20px;
+  border: 1px solid transparent;
+  border-radius: var(--v-r-full);
+  background: var(--v-accent);
+  color: var(--v-accent-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--v-dur-1) var(--v-ease-out),
+    background var(--v-dur-2) var(--v-ease-out),
+    border-color var(--v-dur-2) var(--v-ease-out),
+    opacity var(--v-dur-2) var(--v-ease-out);
+}
+
+.v-ripple:hover {
+  transform: translateY(calc(var(--v-dist-1) * -0.5));
+}
+
+.v-ripple:active {
+  transform: scale(var(--v-scale-1));
+}
+
+.v-ripple:focus-visible {
+  outline: 2px solid var(--v-accent);
+  outline-offset: 3px;
+}
+
+.v-ripple[data-variant='ghost'] {
+  background: var(--v-surface);
+  color: var(--v-text);
+  border-color: var(--v-border-strong);
+}
+
+.v-ripple[data-variant='ghost']:hover {
+  border-color: var(--v-muted);
+}
+
+.v-ripple:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* The wave is a square anchored at the click point; 220% guarantees it covers the far corner. */
+.v-ripple__wave {
+  position: absolute;
+  left: var(--x, 50%);
+  top: var(--y, 50%);
+  width: 220%;
+  aspect-ratio: 1;
+  border-radius: var(--v-r-full);
+  background: currentColor;
+  pointer-events: none;
+  z-index: -1;
+  transform: translate(-50%, -50%) scale(0);
+  animation: v-ripple-spread calc(var(--v-dur-4) + var(--v-dur-2)) var(--v-ease-out) forwards;
+}
+
+@keyframes v-ripple-spread {
+  from {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.3;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-ripple {
+    transition-duration: 1ms;
+  }
+
+  .v-ripple__wave {
+    display: none;
+  }
+}
+
+/* ----- vela-ui · count-up（registry/count-up/count-up.css 原样内联） ----- */
+/* Vela UI · count-up
+   Dependencies: tokens only. Variants: default */
+
+.v-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.12em;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+.v-count__value {
+  display: inline-block;
+  transition: opacity var(--v-dur-2) var(--v-ease-out);
+}
+
+.v-count[data-done='false'] .v-count__value {
+  opacity: 0.78;
+}
+
+.v-count__prefix,
+.v-count__suffix {
+  font-size: 0.56em;
+  font-weight: 600;
+  color: var(--v-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-count__value {
+    transition-duration: 1ms;
+  }
+
+  .v-count[data-done='false'] .v-count__value {
+    opacity: 1;
+  }
+}
+
+/* ----- vela-ui · toast-stack（registry/toast-stack/toast-stack.css 原样内联） ----- */
+/* Vela UI · toast-stack
+   Dependencies: tokens only. Variants: success | error | info (data-variant)
+   JS appends/removes .v-toast nodes; CSS owns entry, stack depth and exit. */
+
+.v-toasts {
+  position: fixed;
+  left: 50%;
+  bottom: var(--v-s-5);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: var(--v-s-2);
+  width: min(360px, 86vw);
+  transform: translateX(-50%);
+  pointer-events: none;
+  font-family: inherit;
+}
+
+.v-toast {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--v-s-3);
+  padding: var(--v-s-3) var(--v-s-4) calc(var(--v-s-3) + 2px);
+  border-radius: var(--v-r-2);
+  border: 1px solid var(--v-border);
+  background: var(--v-surface);
+  box-shadow: var(--v-shadow-2);
+  overflow: hidden;
+  pointer-events: auto;
+  transition:
+    transform var(--v-dur-3) var(--v-ease-spring),
+    opacity var(--v-dur-2) var(--v-ease-out);
+}
+
+/* entry: JS adds .is-entering, then removes it on the next frame so it transitions in */
+.v-toast.is-entering {
+  opacity: 0;
+  transform: translateY(var(--v-dist-3)) scale(var(--v-scale-2));
+}
+
+/* stack depth: everything except the newest sinks back */
+.v-toasts .v-toast:not(:last-child) {
+  transform: translateY(calc(var(--v-dist-1) * -1)) scale(var(--v-scale-1));
+  opacity: 0.68;
+}
+
+.v-toasts .v-toast.is-leaving {
+  opacity: 0;
+  transform: translateY(var(--v-dist-2)) scale(var(--v-scale-2));
+  transition:
+    transform var(--v-dur-2) var(--v-ease-out),
+    opacity var(--v-dur-2) var(--v-ease-out);
+}
+
+.v-toast__dot {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: var(--v-r-full);
+  background: var(--v-accent-2);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--v-accent-2) 28%, transparent);
+}
+
+.v-toast[data-variant='success'] .v-toast__dot {
+  background: var(--v-success);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--v-success) 28%, transparent);
+}
+
+.v-toast[data-variant='error'] .v-toast__dot {
+  background: var(--v-danger);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--v-danger) 28%, transparent);
+}
+
+.v-toast[data-variant='error'] .v-toast__timer {
+  background: var(--v-danger);
+}
+
+.v-toast__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.v-toast__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--v-text);
+}
+
+.v-toast__desc {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--v-muted);
+}
+
+.v-toast__close {
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--v-muted);
+  font-size: 16px;
+  line-height: 1;
+  padding: 4px;
+  border-radius: var(--v-r-1);
+  cursor: pointer;
+  transition: color var(--v-dur-2) var(--v-ease-out);
+}
+
+.v-toast__close:hover {
+  color: var(--v-text);
+}
+
+.v-toast__close:focus-visible {
+  outline: 2px solid var(--v-accent);
+  outline-offset: 1px;
+}
+
+.v-toast__timer {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 100%;
+  background: var(--v-accent);
+  transform-origin: left center;
+  animation: v-toast-timer var(--v-toast-ttl, calc(var(--v-dur-4) * 6)) linear forwards;
+}
+
+@keyframes v-toast-timer {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-toast,
+  .v-toasts .v-toast.is-leaving {
+    transition-duration: 1ms;
+  }
+
+  .v-toast__timer {
+    animation: none;
+    transform: scaleX(1);
+  }
+}
+
+/* ----- vela-ui · context-menu（registry/context-menu/context-menu.css 原样内联） ----- */
+/* Vela UI · context-menu
+   Dependencies: tokens only. Variants: default
+   Position (--cx / --cy) is written by JS, clamped inside the region. */
+
+.v-ctx {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 260px;
+  min-height: 140px;
+  padding: var(--v-s-6) var(--v-s-5);
+  border: 1px dashed var(--v-border-strong);
+  border-radius: var(--v-r-3);
+  background: var(--v-surface);
+  color: var(--v-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  cursor: context-menu;
+  user-select: none;
+}
+
+.v-ctx:focus-visible {
+  outline: 2px solid var(--v-accent);
+  outline-offset: 2px;
+}
+
+.v-ctx__menu {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 184px;
+  padding: var(--v-s-2);
+  border: 1px solid var(--v-border);
+  border-radius: var(--v-r-2);
+  background: var(--v-surface);
+  box-shadow: var(--v-shadow-2);
+  transform-origin: top left;
+  transform: translate(var(--cx, 0px), var(--cy, 0px)) scale(0.96);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--v-dur-2) var(--v-ease-out),
+    transform var(--v-dur-2) var(--v-ease-spring),
+    visibility calc(var(--v-dur-1) * 0) linear var(--v-dur-2);
+}
+
+.v-ctx.is-open .v-ctx__menu {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate(var(--cx, 0px), var(--cy, 0px)) scale(1);
+  transition:
+    opacity var(--v-dur-2) var(--v-ease-out),
+    transform var(--v-dur-2) var(--v-ease-spring),
+    visibility calc(var(--v-dur-1) * 0) linear calc(var(--v-dur-1) * 0);
+}
+
+.v-ctx__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--v-s-5);
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--v-r-1);
+  background: transparent;
+  color: var(--v-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--v-dur-1) var(--v-ease-out),
+    color var(--v-dur-1) var(--v-ease-out);
+}
+
+.v-ctx__item:hover {
+  background: var(--v-surface-2);
+}
+
+.v-ctx__item:focus-visible {
+  outline: 2px solid var(--v-accent);
+  outline-offset: -2px;
+}
+
+.v-ctx__item--danger {
+  color: var(--v-danger);
+}
+
+.v-ctx__hint {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px; /* 页面适配：soft-card 最小字号 12px（上游 11px） */
+  color: var(--v-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-ctx__menu,
+  .v-ctx__item {
+    transition-duration: 1ms;
+  }
+}
+
+/* ----- vela-ui · accordion-morph（registry/accordion-morph/accordion-morph.css 原样内联） ----- */
+/* Vela UI · accordion-morph
+   Dependencies: tokens only. Variants: default
+   JS toggles .is-open + aria-expanded; height animation is pure CSS (grid-template-rows). */
+
+.v-accordion {
+  width: min(460px, 86vw);
+  border-radius: var(--v-r-3);
+  border: 1px solid var(--v-border);
+  background: var(--v-surface);
+  overflow: hidden;
+  font-family: inherit;
+}
+
+.v-accordion__item + .v-accordion__item {
+  border-top: 1px solid var(--v-border);
+}
+
+.v-accordion__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--v-s-4);
+  width: 100%;
+  padding: var(--v-s-4) var(--v-s-5);
+  border: 0;
+  background: none;
+  color: var(--v-text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--v-dur-2) var(--v-ease-out);
+}
+
+.v-accordion__trigger:hover {
+  background: color-mix(in srgb, var(--v-surface-2) 60%, transparent);
+}
+
+.v-accordion__trigger:focus-visible {
+  outline: 2px solid var(--v-accent);
+  outline-offset: -2px;
+}
+
+.v-accordion__icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--v-muted);
+  transition:
+    transform var(--v-dur-3) var(--v-ease-spring),
+    color var(--v-dur-2) var(--v-ease-out);
+}
+
+.v-accordion__icon path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.v-accordion__item.is-open .v-accordion__icon {
+  transform: rotate(180deg);
+  color: var(--v-accent);
+}
+
+.v-accordion__panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--v-dur-3) var(--v-ease-out);
+}
+
+.v-accordion__item.is-open .v-accordion__panel {
+  grid-template-rows: 1fr;
+}
+
+.v-accordion__inner {
+  overflow: hidden;
+}
+
+.v-accordion__content {
+  margin: 0;
+  padding: 0 var(--v-s-5) var(--v-s-5);
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--v-muted);
+  opacity: 0;
+  transform: translateY(calc(var(--v-dist-1) * -1));
+  transition:
+    opacity var(--v-dur-3) var(--v-ease-out),
+    transform var(--v-dur-3) var(--v-ease-out);
+}
+
+.v-accordion__item.is-open .v-accordion__content {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(var(--v-stagger) * 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-accordion__trigger,
+  .v-accordion__icon,
+  .v-accordion__panel,
+  .v-accordion__content {
+    transition-duration: 1ms;
+    transition-delay: 0ms;
+  }
+}
+
+/* ----- vela-ui · flip-card（registry/flip-card/flip-card.css 原样内联） ----- */
+/* Vela UI · flip-card
+   Dependencies: tokens only. Variants: default */
+
+.v-flip {
+  width: 300px;
+  max-width: 100%;
+  border-radius: var(--v-r-3);
+  perspective: 900px;
+}
+
+.v-flip:focus-visible {
+  outline: 2px solid var(--v-accent);
+  outline-offset: var(--v-s-1);
+}
+
+.v-flip__inner {
+  position: relative;
+  height: 190px;
+  transform-style: preserve-3d;
+  transition: transform calc(var(--v-dur-3) + var(--v-dur-4)) var(--v-ease-out);
+}
+
+.v-flip:hover .v-flip__inner,
+.v-flip:focus .v-flip__inner,
+.v-flip[data-flipped='true'] .v-flip__inner {
+  transform: rotateY(180deg);
+}
+
+.v-flip__face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--v-s-2);
+  padding: var(--v-s-6);
+  border: 1px solid var(--v-border);
+  border-radius: var(--v-r-3);
+  background: var(--v-surface);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.v-flip__face--back {
+  transform: rotateY(180deg);
+  border-color: transparent;
+  background: var(--v-text);
+  color: var(--v-bg);
+}
+
+.v-flip__eyebrow {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px; /* 页面适配：soft-card 最小字号 12px（上游 11px） */
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--v-muted);
+}
+
+.v-flip__face--back .v-flip__eyebrow {
+  color: color-mix(in srgb, var(--v-bg) 72%, transparent);
+}
+
+.v-flip__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.v-flip__text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--v-muted);
+}
+
+.v-flip__face--back .v-flip__text {
+  color: color-mix(in srgb, var(--v-bg) 78%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-flip__inner {
+    transition: none;
+  }
+}
+
+/* ----- vela-ui · depth-carousel（registry/depth-carousel/depth-carousel.css 原样内联） ----- */
+/* Vela UI · depth-carousel
+   Cards recede into depth on a 3D rail, with drag, keyboard and auto-advance.
+   Ported from the ReactBits "DepthCarousel" component (JS + CSS): the GSAP tween is
+   replaced by a small rAF tween with the same named eases (power*.out / inOut etc.).
+
+   Geometry (card size, depth, spread…) arrives as options and is written inline;
+   colours, radii and shadows come from --v-* tokens. */
+
+.v-depth {
+  --dc-perspective: 1400px;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 320px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: var(--dc-perspective);
+  perspective-origin: 50% 50%;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+.v-depth:active {
+  cursor: grabbing;
+}
+
+.v-depth:focus-visible {
+  outline: 2px solid var(--v-accent);
+  outline-offset: 4px;
+  border-radius: var(--v-r-2);
+}
+
+.v-depth__stage {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.v-depth__card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform-origin: center center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: block;
+  overflow: hidden;
+  background: var(--v-surface-2);
+  box-shadow: var(--v-shadow-3);
+  will-change: transform, opacity, filter;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.v-depth__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.v-depth__tint {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  background: var(--v-bg);
+}
+
+.v-depth__arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3000;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--v-border-strong);
+  border-radius: var(--v-r-full);
+  background: color-mix(in srgb, var(--v-surface) 72%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--v-text);
+  cursor: pointer;
+  transition:
+    background var(--v-dur-2) var(--v-ease-out),
+    border-color var(--v-dur-2) var(--v-ease-out),
+    transform var(--v-dur-2) var(--v-ease-out);
+}
+
+.v-depth__arrow:hover {
+  border-color: var(--v-accent);
+  background: var(--v-surface-2);
+}
+
+.v-depth__arrow:active {
+  transform: translateY(-50%) scale(var(--v-scale-2));
+}
+
+.v-depth__arrow--prev {
+  left: var(--v-s-4);
+}
+
+.v-depth__arrow--next {
+  right: var(--v-s-4);
+}
+
+.v-depth__dots {
+  position: absolute;
+  bottom: var(--v-s-4);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3000;
+  display: flex;
+  gap: var(--v-s-2);
+  padding: var(--v-s-2) var(--v-s-3);
+  border-radius: var(--v-r-full);
+  background: color-mix(in srgb, var(--v-surface) 62%, transparent);
+  backdrop-filter: blur(6px);
+}
+
+.v-depth__dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: none;
+  border-radius: var(--v-r-full);
+  background: var(--v-border-strong);
+  cursor: pointer;
+  transition:
+    width var(--v-dur-2) var(--v-ease-out),
+    background var(--v-dur-2) var(--v-ease-out);
+}
+
+.v-depth__dot.is-active {
+  width: 20px;
+  background: var(--v-accent);
+}
+
+.v-depth__arrow:focus-visible,
+.v-depth__dot:focus-visible {
+  outline: 2px solid var(--v-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-depth__card {
+    will-change: auto;
+  }
+
+  .v-depth__arrow,
+  .v-depth__dot {
+    transition: none;
+  }
+
+  .v-depth__arrow:active {
+    transform: translateY(-50%);
+  }
+}
+
+/* ============================================================
+   vela-ui 组件 → 拾途相册适配
+   组件自身的 CSS 原样在上，这里只做两件事：
+   ① 外观对齐 soft-card（按钮/卡片/菜单仍用 --ui-* 令牌与四档圆角）
+   ② 把触控目标补到 44px、把与 soft-card 重叠的按钮样式让位
+   ============================================================ */
+
+/* ---------- 水波按钮：外观归 .sc-btn-*，只借水波与按压 ---------- */
+.sc-btn-primary.v-ripple,.sc-btn-ghost.v-ripple,.sc-btn-warn.v-ripple{
+  border:0;letter-spacing:0;border-radius:var(--ui-radius-full);
+  transition:transform var(--ui-dur-slow) var(--ui-ease-spring),background var(--ui-dur-fast) var(--ui-ease-standard),color var(--ui-dur-fast) var(--ui-ease-standard);
+}
+.v-ripple.sc-btn-primary{gap:var(--ui-space-8);padding:0 var(--ui-space-24);background:var(--ui-primary-strong);color:var(--ui-on-primary);font-size:var(--ui-fs-body);font-weight:700}
+.v-ripple.sc-btn-ghost{gap:var(--ui-space-8);padding:0 var(--ui-space-20);background:var(--ui-surface-muted);color:var(--ui-ink-2);font-size:var(--ui-fs-sm);font-weight:600}
+.v-ripple.sc-btn-warn{gap:var(--ui-space-8);padding:0 var(--ui-space-16);background:var(--ui-surface-muted);color:var(--ui-warn-ink);font-size:var(--ui-fs-sm);font-weight:700}
+.v-ripple.sc-btn-primary:hover,.v-ripple.sc-btn-ghost:hover,.v-ripple.sc-btn-warn:hover{transform:none}
+.v-ripple.sc-btn-primary:active,.v-ripple.sc-btn-ghost:active,.v-ripple.sc-btn-warn:active{transform:scale(.95);transition:transform var(--ui-dur-press) var(--ui-ease-standard)}
+.v-ripple.sc-btn-primary:focus-visible,.v-ripple.sc-btn-ghost:focus-visible,.v-ripple.sc-btn-warn:focus-visible{outline:2px solid var(--ui-focus);outline-offset:2px}
+
+/* ---------- 数字滚动：管理页统计 ---------- */
+.stat b.v-count{display:inline-flex;justify-content:center;line-height:1.25;font-size:var(--ui-fs-h2);font-weight:800}
+
+/* ---------- 堆叠通知：放在底栏上方，关闭按钮 44px ---------- */
+.v-toasts{bottom:calc(98px + max(env(safe-area-inset-bottom),var(--nbh,0px)));z-index:var(--ui-z-toast)}
+.v-toast__title{font-size:var(--ui-fs-sm);font-weight:700;line-height:1.45}
+.v-toast__desc{font-size:var(--ui-fs-caption)}
+.v-toast__close{display:grid;place-items:center;min-width:44px;min-height:44px;margin:-10px -10px -10px 0;font-size:18px;line-height:1}
+
+/* ---------- 操作菜单：整屏固定层，菜单按视口坐标 clamp ---------- */
+#ctxMenu.v-ctx{
+  position:fixed;inset:0;z-index:var(--ui-z-overlay);display:block;min-width:0;min-height:0;padding:0;
+  border:0;border-radius:0;background:transparent;color:inherit;text-align:left;cursor:auto;pointer-events:none;
+}
+#ctxMenu .v-ctx__menu{min-width:196px;padding:var(--ui-space-8);border-color:var(--ui-line);box-shadow:var(--ui-shadow-lg)}
+#ctxMenu .v-ctx__item{min-height:44px;padding:var(--ui-space-8) var(--ui-space-12);font-size:var(--ui-fs-sm);font-weight:600;border-radius:var(--ui-radius-sm)}
+#ctxMenu .v-ctx__item:focus-visible{outline:2px solid var(--ui-focus);outline-offset:-2px}
+.trip-card,.photo-item{-webkit-touch-callout:none;user-select:none}
+
+/* ---------- 折叠面板：管理页设置卡 ---------- */
+.sc-accordion.v-accordion{
+  width:100%;margin-top:var(--ui-space-12);border:0;border-radius:var(--ui-radius-lg);
+  background:var(--ui-surface);box-shadow:var(--ui-shadow-card);font-family:inherit;
+}
+.sc-accordion .v-accordion__item + .v-accordion__item{border-top-color:var(--ui-line)}
+.sc-accordion .v-accordion__trigger{padding:var(--ui-space-16) var(--ui-space-20);font-size:var(--ui-fs-body);font-weight:700;letter-spacing:0}
+.sc-accordion .v-accordion__trigger:hover{background:var(--ui-surface-muted)}
+.sc-accordion .v-accordion__trigger:focus-visible{outline:2px solid var(--ui-focus);outline-offset:-4px;border-radius:var(--ui-radius-lg)}
+.sc-accordion .v-accordion__icon{width:20px;height:20px;color:var(--ui-ink-3)}
+.sc-accordion .v-accordion__content{padding:0 var(--ui-space-20) var(--ui-space-20);font-size:var(--ui-fs-body);line-height:1.55;color:var(--ui-ink)}
+.sc-accordion .sc-seg{margin-top:0}
+.sc-accordion .meter{margin-top:var(--ui-space-12)}
+.acc-desc{margin:0 0 var(--ui-space-12);font-size:var(--ui-fs-caption);line-height:1.6;color:var(--ui-ink-3)}
+
+/* ---------- 翻面卡：管理页数据说明（触屏/键盘只用点按或 Enter/Space 翻面） ---------- */
+.info-flip.v-flip{width:100%;max-width:100%;border-radius:var(--ui-radius-lg);cursor:pointer}
+.info-flip .v-flip__inner{height:188px}
+html[data-bigfont] .info-flip .v-flip__inner{height:240px}
+.info-flip .v-flip__face{
+  gap:var(--ui-space-8);padding:var(--ui-space-24);border:0;border-radius:var(--ui-radius-lg);
+  background:var(--ui-surface);box-shadow:var(--ui-shadow-card);
+}
+.info-flip .v-flip__face--back{background:var(--ui-ink);color:var(--ui-bg)}
+.info-flip .v-flip__eyebrow{font-family:var(--ui-font-sans);font-size:var(--ui-fs-caption);letter-spacing:.06em;text-transform:none;color:var(--ui-ink-3)}
+.info-flip .v-flip__face--back .v-flip__eyebrow{color:color-mix(in srgb,var(--ui-bg) 70%,transparent)}
+.info-flip .v-flip__title{font-size:var(--ui-fs-h2);font-weight:800;letter-spacing:0}
+.info-flip .v-flip__text{font-size:var(--ui-fs-sm);line-height:1.55;color:var(--ui-ink-3)}
+.info-flip .v-flip__face--back .v-flip__text{color:color-mix(in srgb,var(--ui-bg) 84%,transparent)}
+.info-flip.v-flip:hover .v-flip__inner,.info-flip.v-flip:focus .v-flip__inner{transform:none}
+.info-flip.v-flip[data-flipped="true"] .v-flip__inner{transform:rotateY(180deg)}
+.info-flip.v-flip:focus-visible{outline:2px solid var(--ui-focus);outline-offset:2px}
+
+/* ---------- 纵深轮播：详情页「叠卡」展示方式 ---------- */
+.dc-frame{
+  position:relative;height:min(430px,58vh);margin-bottom:var(--ui-space-12);border-radius:var(--ui-radius-lg);
+  overflow:hidden;overflow:clip;
+  background:radial-gradient(ellipse at 50% 42%,var(--ui-surface) 0%,var(--ui-surface-muted) 100%);
+}
+.dc-frame .v-depth{height:100%;min-height:0;border-radius:inherit}
+.dc-frame .v-depth__card{background:var(--ui-surface);box-shadow:var(--ui-shadow-lg)}
+.dc-frame .v-depth__arrow{width:44px;height:44px;border:0;box-shadow:var(--ui-shadow-md);color:var(--ui-ink)}
+.dc-frame .v-depth__arrow--prev{left:10px}
+.dc-frame .v-depth__arrow--next{right:10px}
+.dc-frame .v-depth__dots{bottom:2px;gap:0;padding:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.dc-frame .v-depth__dot,.dc-frame .v-depth__dot.is-active{position:relative;width:24px;height:44px;background:none}
+.dc-frame .v-depth__dot::after{
+  content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;
+  border-radius:var(--ui-radius-full);background:color-mix(in srgb,var(--ui-ink) 22%,transparent);
+  transition:width var(--ui-dur-base) var(--ui-ease-standard),margin var(--ui-dur-base) var(--ui-ease-standard),background var(--ui-dur-fast) var(--ui-ease-standard);
+}
+.dc-frame .v-depth__dot.is-active::after{width:20px;margin-left:-10px;background:var(--ui-primary)}
+.dc-hint{margin:0 0 var(--ui-space-12);text-align:center;font-size:var(--ui-fs-caption);color:var(--ui-ink-3)}
+
 </style>
 <script>
 (function(){try{
@@ -1193,7 +2031,7 @@ more --ease-smooth-out: Easing
         <h1 id="pageTitle">旅行相册</h1>
         <p class="sub" id="pageSub">把每一趟远行，收进一本相册</p>
       </div>
-      <button class="sc-btn-primary btn-new" id="newTripBtn" aria-label="新建旅行">
+      <button class="sc-btn-primary v-ripple btn-new" id="newTripBtn" aria-label="新建旅行">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>新建
       </button>
     </div>
@@ -1244,7 +2082,8 @@ more --ease-smooth-out: Easing
   <div class="lb-foot"><button id="lbCover">设为封面</button><button class="danger" id="lbDelete">删除这张</button></div>
 </div>
 
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="v-toasts" id="toasts" role="region" aria-label="通知" aria-live="polite"></div>
+<div class="v-ctx" id="ctxMenu" aria-hidden="true"><div class="v-ctx__menu" role="menu" aria-label="操作菜单" id="ctxMenuList"></div></div>
 <input type="file" id="filePicker" accept="image/*" style="display:none">
 <input type="file" id="jsonPicker" accept="application/json,text/plain" style="display:none">
 
@@ -1319,9 +2158,32 @@ more --ease-smooth-out: Easing
     return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 
-  function toast(msg){
-    var t=$('#toast');t.textContent=msg;t.classList.add('show');
-    clearTimeout(t._timer);t._timer=setTimeout(function(){t.classList.remove('show')},2600);
+  /* 轻提示：vela-ui toast-stack（最多同时 3 条，旧的缩小退后，倒计时条读 --v-dur-4） */
+  function toast(msg,variant){
+    var host=$('#toasts');if(!host)return;
+    var v=variant==='error'?'error':(variant==='success'?'success':'info');
+    while(host.children.length>=3)host.firstElementChild.remove();
+    var node=document.createElement('div');
+    node.className='v-toast is-entering';
+    node.dataset.variant=v;
+    node.setAttribute('role',v==='error'?'alert':'status');
+    node.innerHTML='<span class="v-toast__dot" aria-hidden="true"></span>'+
+      '<div class="v-toast__text"><p class="v-toast__title"></p></div>'+
+      '<button class="v-toast__close" type="button" aria-label="关闭通知">×</button>'+
+      '<span class="v-toast__timer" aria-hidden="true"></span>';
+    node.querySelector('.v-toast__title').textContent=msg;
+    var ttl=Math.max(1800,tokenMs('--v-dur-4',400)*6);
+    node.style.setProperty('--v-toast-ttl',ttl+'ms');
+    var timer=setTimeout(dismiss,ttl);
+    function dismiss(){
+      clearTimeout(timer);
+      if(!node.parentNode||node.classList.contains('is-leaving'))return;
+      node.classList.add('is-leaving');
+      setTimeout(function(){if(node.parentNode)node.remove()},tokenMs('--v-dur-2',200)+16);
+    }
+    node.querySelector('.v-toast__close').addEventListener('click',dismiss);
+    host.appendChild(node);
+    requestAnimationFrame(function(){node.classList.remove('is-entering')});
   }
 
   function load(){
@@ -1335,7 +2197,7 @@ more --ease-smooth-out: Easing
       localStorage.setItem(KEY,JSON.stringify({v:1,trips:state.trips}));
       return true;
     }catch(e){
-      toast('本机存储空间不足，请先到「备份」导出后清理旧照片');
+      toast('本机存储空间不足，请先到「备份」导出后清理旧照片','error');
       return false;
     }
   }
@@ -1355,6 +2217,7 @@ more --ease-smooth-out: Easing
   /* ---------- 视图切换 ---------- */
   function setView(v,tripId){
     fanReset();
+    if(depthApi&&depthApi.destroy){depthApi.destroy();depthApi=null}
     state.cgOpen=false;$('#cgExpand').classList.remove('on');
     state.view=v;
     if(tripId!==undefined)state.tripId=tripId;
@@ -1423,7 +2286,7 @@ more --ease-smooth-out: Easing
       $('#newTripBtn').style.display='none';
       el.innerHTML='<div class="empty"><div class="empty-art">'+ICON.image+'</div>'+
         '<h3>还没有旅行相册</h3><p>先建一次旅行，再慢慢把照片放进去</p>'+
-        '<button class="sc-btn-primary" id="emptyCreate">'+ICON.plus+' 创建第一次旅行</button></div>';
+        '<button class="sc-btn-primary v-ripple" id="emptyCreate">'+ICON.plus+' 创建第一次旅行</button></div>';
       $('#emptyCreate').onclick=openNewTrip;
       return;
     }
@@ -1462,7 +2325,7 @@ more --ease-smooth-out: Easing
     el.innerHTML='<div class="d-head">'+
       '<button class="sc-back" id="backHome" aria-label="返回画廊">'+ICON.back+'</button>'+
       '<div class="d-title"><h2>'+esc(t.title)+'</h2><p>'+esc(detailSub(t))+'</p></div>'+
-      '<button class="sc-btn-primary d-add" id="addPhotos">'+ICON.plus+' 添加照片</button></div>'+
+      '<button class="sc-btn-primary v-ripple d-add" id="addPhotos">'+ICON.plus+' 添加照片</button></div>'+
       '<div id="galleryStage" class="d-stage"></div>';
     $('#modeDock').innerHTML='<div class="sc-tabbar d-dock-bar" role="tablist" aria-label="展示方式">'+
       '<span class="sc-tab-ind" id="modeInd" aria-hidden="true"></span>'+tabs+
@@ -1485,16 +2348,17 @@ more --ease-smooth-out: Easing
       '<div class="sheet-list">'+
       '<button id="actEdit">'+ICON.edit+' 编辑旅行信息</button>'+
       '<button id="actDel" class="danger">'+ICON.trash+' 删除这次旅行</button></div>'+
-      '<div class="sheet-actions"><button class="sc-btn-ghost" id="actCancel">取消</button></div>';
+      '<div class="sheet-actions"><button class="sc-btn-ghost v-ripple" id="actCancel">取消</button></div>';
     openSheet();
     $('#actCancel').onclick=closeSheet;
     $('#actEdit').onclick=function(){closeSheet();openTripSheet(t)};
     $('#actDel').onclick=function(){closeSheet();confirmSheet('删除这次旅行？','「'+esc(t.title)+'」的 '+t.photos.length+' 张照片会从画廊移除；手机相册里的原图不受影响。',function(){
-      state.trips=state.trips.filter(function(x){return x.id!==t.id});save();setView('home');toast('已删除旅行');
+      state.trips=state.trips.filter(function(x){return x.id!==t.id});save();setView('home');toast('已删除旅行','success');
     })};
   }
 
-  /* ---------- 展示引擎：叠卡 / 弧形 / 网格 ---------- */
+
+  /* ---------- 展示引擎：叠卡（vela depth-carousel）/ 弧形 / 网格 ---------- */
   function renderStage(){
     var t=currentTrip(),stage=$('#galleryStage');if(!t||!stage)return;
     var n=t.photos.length;
@@ -1520,98 +2384,414 @@ more --ease-smooth-out: Easing
     else renderDepth(t,stage);
   }
 
-  /* Depth Carousel：CSS 3D 透视纵深叠卡（复刻 React Bits DepthCarousel） */
+  /* ---------- vela-ui depth-carousel（registry/depth-carousel/depth-carousel.js 内联） ----------
+     相对上游只改三处：去掉 export、readMs 支持秒值令牌、只拦截横向滚轮（纵向滚轮留给页面滚动） */
+
+const DEFAULTS = {
+  items: [],
+  cardWidth: 300,
+  cardHeight: 380,
+  radius: 18,
+  tint: 'var(--v-bg)',
+  depth: 220,
+  spread: 90,
+  tilt: 22,
+  tiltDirection: 'right',
+  perspective: 1400,
+  visibleCards: 4,
+  falloff: 0.2,
+  blur: 6,
+  duration: 0, // 0 = follow the --v-dur-4 token
+  ease: 'power3.out',
+  autoplay: false,
+  autoplayDelay: 3200,
+  loop: true,
+  showControls: true,
+  showIndicators: true,
+  label: '深度轮播',
+  slidesLabel: '选择卡片',
+  prevLabel: '上一张',
+  nextLabel: '下一张',
+  onChange: null,
+};
+
+const WHEEL_IDLE_FALLBACK = 120;
+
+function esc(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* Durations come from the motion tokens so the whole rail speeds up / slows down
+   with the rest of the library (and with the crisp / ceremonial presets). */
+function readMs(el, name, fallback) {
+  if (typeof window === 'undefined' || !window.getComputedStyle) return fallback;
+  const raw = window.getComputedStyle(el).getPropertyValue(name).trim();
+  const n = parseFloat(raw);
+  if (!Number.isFinite(n) || n <= 0) return fallback;
+  /* 页面适配：soft-card 的时长令牌是秒值（0.4s），上游按毫秒读 */
+  return raw.slice(-2) === 'ms' ? n : raw.slice(-1) === 's' ? n * 1000 : n;
+}
+
+function makeEase(name) {
+  const m = /^power(\d)\.(in|out|inOut)$/.exec(String(name || 'power3.out'));
+  const p = m ? Number(m[1]) : 3;
+  const kind = m ? m[2] : 'out';
+  if (kind === 'in') return (t) => Math.pow(t, p);
+  if (kind === 'inOut') return (t) => (t < 0.5 ? Math.pow(2 * t, p) / 2 : 1 - Math.pow(2 - 2 * t, p) / 2);
+  return (t) => 1 - Math.pow(1 - t, p);
+}
+
+function initDepthCarousel(root, options = {}) {
+  if (!root) return { destroy() {}, goTo() {}, next() {}, prev() {} };
+  if (root.__velaDepthCarousel) root.__velaDepthCarousel.destroy();
+
+  const o = Object.assign({}, DEFAULTS, options);
+  if (o.items == null) o.items = [];
+  if (o.tint == null) o.tint = DEFAULTS.tint;
+  if (o.ease == null) o.ease = DEFAULTS.ease;
+  const data = (Array.isArray(o.items) ? o.items : []).map((it) => (typeof it === 'string' ? { image: it, alt: '' } : it || {}));
+  const n = data.length;
+
+  const arrowSvg = (d) =>
+    `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const controls =
+    o.showControls && n > 1
+      ? `<button type="button" class="v-depth__arrow v-depth__arrow--prev" aria-label="${esc(o.prevLabel)}">${arrowSvg('M15 5l-7 7 7 7')}</button>
+    <button type="button" class="v-depth__arrow v-depth__arrow--next" aria-label="${esc(o.nextLabel)}">${arrowSvg('M9 5l7 7-7 7')}</button>`
+      : '';
+  const dots =
+    o.showIndicators && n > 1
+      ? `<div class="v-depth__dots" role="tablist" aria-label="${esc(o.slidesLabel)}">${data
+          .map((_, i) => `<button type="button" role="tab" aria-selected="false" aria-label="${i + 1}" class="v-depth__dot" data-dot="${i}"></button>`)
+          .join('')}</div>`
+      : '';
+
+  root.classList.add('v-depth');
+  root.setAttribute('role', 'group');
+  root.setAttribute('aria-roledescription', 'carousel');
+  root.setAttribute('aria-label', o.label);
+  if (!root.hasAttribute('tabindex')) root.tabIndex = 0;
+  root.style.setProperty('--dc-perspective', `${o.perspective}px`);
+  root.innerHTML = `<div class="v-depth__stage">${data
+    .map(
+      (item, i) =>
+        `<button type="button" tabindex="-1" class="v-depth__card" data-card="${i}" aria-label="${i + 1} / ${n}" style="width:${o.cardWidth}px;height:${o.cardHeight}px;border-radius:${o.radius}px"><img class="v-depth__img" src="${esc(
+          item.image || '',
+        )}" alt="${esc(item.alt || '')}" draggable="false"><span class="v-depth__tint"></span></button>`,
+    )
+    .join('')}</div>${controls}${dots}`;
+
+  const cards = Array.from(root.querySelectorAll('.v-depth__card'));
+  const tints = cards.map((el) => el.querySelector('.v-depth__tint'));
+  tints.forEach((tint) => {
+    tint.style.background = o.tint;
+  });
+  const prevBtn = root.querySelector('.v-depth__arrow--prev');
+  const nextBtn = root.querySelector('.v-depth__arrow--next');
+  const dotEls = Array.from(root.querySelectorAll('.v-depth__dot'));
+
+  let pos = 0;
+  let focus = 0;
+  let active = -1;
+  let scale = 1;
+  let raf = 0;
+  let wheelTimer = 0;
+  let autoTimer = 0;
+  let suppressClickUntil = 0;
+  let hovered = false;
+  let focused = false;
+  let drag = null;
+
+  const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const isReduced = () => reduceQuery.matches || document.documentElement.getAttribute('data-motion') === 'reduce';
+
+  const tweenMs = o.duration > 0 ? o.duration : readMs(root, '--v-dur-4', 620);
+  const wheelIdle = readMs(root, '--v-dur-1', WHEEL_IDLE_FALLBACK);
+  const clickGuard = readMs(root, '--v-dur-1', WHEEL_IDLE_FALLBACK);
+  const projectMs = readMs(root, '--v-dur-2', 220);
+
+  function layout(p) {
+    if (!n) return;
+    const dir = o.tiltDirection === 'left' ? -1 : 1;
+    for (let i = 0; i < n; i += 1) {
+      const el = cards[i];
+      let d = i - p;
+      if (o.loop && n > 1) {
+        d = ((d % n) + n) % n;
+        if (d > n / 2) d -= n;
+      }
+      const back = Math.max(0, d);
+      const az = Math.abs(d);
+      const shown = az <= o.visibleCards + 0.5;
+      const tz = -o.depth * d;
+      const tx = dir * o.spread * d;
+      const ry = dir * o.tilt * Math.min(Math.max(d, 0), 1);
+      let opacity = d < 0 ? Math.max(0, 1 + d) : 1;
+      if (!shown) opacity = 0;
+      const brightness = Math.max(0.15, 1 - back * o.falloff);
+      const blurPx = o.blur > 0 ? Math.min(o.blur, (back / Math.max(1, o.visibleCards)) * o.blur) : 0;
+      const zi = Math.round(2000 - az * 20);
+      el.style.transform = `translate(-50%, -50%) scale(${scale}) translateX(${tx.toFixed(2)}px) translateZ(${tz.toFixed(2)}px) rotateY(${ry.toFixed(3)}deg)`;
+      el.style.opacity = opacity.toFixed(3);
+      el.style.filter = `brightness(${brightness.toFixed(3)}) blur(${blurPx.toFixed(2)}px)`;
+      el.style.zIndex = String(zi);
+      el.style.pointerEvents = shown && opacity > 0.05 ? 'auto' : 'none';
+      if (tints[i]) tints[i].style.opacity = Math.min(Math.max(back * o.falloff * 1.25, 0), 0.86).toFixed(3);
+    }
+  }
+
+  function paintActive(idx) {
+    active = idx;
+    cards.forEach((el, i) => el.setAttribute('aria-hidden', i === idx ? 'false' : 'true'));
+    dotEls.forEach((dot, i) => {
+      dot.classList.toggle('is-active', i === idx);
+      dot.setAttribute('aria-selected', i === idx ? 'true' : 'false');
+    });
+  }
+
+  function notify(idx) {
+    if (idx === active) return;
+    paintActive(idx);
+    if (typeof o.onChange === 'function') o.onChange(idx, data[idx]);
+  }
+
+  function killTween() {
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+  }
+
+  function tweenTo(target, animate) {
+    killTween();
+    const from = pos;
+    const dur = animate && !isReduced() ? tweenMs : 0;
+    if (dur <= 0) {
+      pos = n ? ((target % n) + n) % n : target;
+      layout(pos);
+      return;
+    }
+    const ease = makeEase(o.ease);
+    const t0 = performance.now();
+    const tick = () => {
+      // Read the clock here instead of trusting the rAF timestamp: some embedded
+      // webviews hand rAF a timestamp from a different time origin (e.g. system
+      // uptime), which makes (now - t0) hugely negative and the tween never ends.
+      const t = Math.min(Math.max((performance.now() - t0) / dur, 0), 1);
+      pos = from + (target - from) * ease(t);
+      layout(pos);
+      if (t < 1) raf = requestAnimationFrame(tick);
+      else {
+        raf = 0;
+        pos = ((target % n) + n) % n;
+        layout(pos);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  function setFocus(rawIndex, animate = true) {
+    if (!n) return;
+    const idx = o.loop ? ((rawIndex % n) + n) % n : Math.min(Math.max(rawIndex, 0), n - 1);
+    let delta = idx - pos;
+    if (o.loop && n > 1) {
+      delta = ((delta % n) + n) % n;
+      if (delta > n / 2) delta -= n;
+    }
+    tweenTo(pos + delta, animate);
+    if (idx !== focus) {
+      focus = idx;
+      notify(idx);
+    }
+  }
+
+  function navigateBy(step) {
+    setFocus(focus + step, true);
+  }
+
+  /* ---------- sizing ---------- */
+  const ro = new ResizeObserver((entries) => {
+    const w = entries[0].contentRect.width;
+    const needed = o.cardWidth + Math.abs(o.spread) * 2 + 120;
+    scale = Math.min(Math.max(w / needed, 0.4), 1);
+    layout(pos);
+  });
+  ro.observe(root);
+
+  /* ---------- wheel ---------- */
+  function onWheel(e) {
+    if (n < 2) return;
+    /* 页面适配：只接管横向滚轮，纵向滚轮留给页面滚动 */
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    killTween();
+    const raw = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    const delta = e.deltaMode === 1 ? raw * 24 : raw;
+    const step = Math.min(Math.max(delta / (o.cardWidth * 0.9), -0.6), 0.6);
+    pos += step;
+    layout(pos);
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => setFocus(Math.round(pos), true), wheelIdle);
+  }
+  root.addEventListener('wheel', onWheel, { passive: false });
+
+  /* ---------- drag ---------- */
+  function onDown(e) {
+    if (n < 2) return;
+    killTween();
+    drag = { x: e.clientX, startPos: pos, lastX: e.clientX, lastT: performance.now(), v: 0, moved: false, id: e.pointerId };
+  }
+  function onMove(e) {
+    if (!drag) return;
+    const stepPx = Math.max(o.cardWidth * 0.55 * scale, 40);
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) > 4) {
+      drag.moved = true;
+      try {
+        root.setPointerCapture(drag.id);
+      } catch (err) {
+        /* pointer capture is best-effort */
+      }
+    }
+    if (!drag.moved) return;
+    const now = performance.now();
+    const dt = Math.max(now - drag.lastT, 1);
+    drag.v = (e.clientX - drag.lastX) / dt;
+    drag.lastX = e.clientX;
+    drag.lastT = now;
+    pos = drag.startPos - dx / stepPx;
+    layout(pos);
+  }
+  function onUp() {
+    const d = drag;
+    if (!d) return;
+    drag = null;
+    if (!d.moved) return;
+    suppressClickUntil = performance.now() + clickGuard;
+    const stepPx = Math.max(o.cardWidth * 0.55 * scale, 40);
+    const projected = pos - Math.max(-0.45, Math.min(0.45, (d.v * projectMs) / stepPx));
+    setFocus(Math.round(projected), true);
+  }
+  root.addEventListener('pointerdown', onDown);
+  root.addEventListener('pointermove', onMove);
+  root.addEventListener('pointerup', onUp);
+  root.addEventListener('pointercancel', onUp);
+
+  /* ---------- clicks + keys ---------- */
+  cards.forEach((el, i) => {
+    el.addEventListener('click', () => {
+      if (performance.now() < suppressClickUntil) return;
+      setFocus(i, true);
+    });
+  });
+  if (prevBtn) prevBtn.addEventListener('click', () => navigateBy(-1));
+  if (nextBtn) nextBtn.addEventListener('click', () => navigateBy(1));
+  dotEls.forEach((dot, i) => dot.addEventListener('click', () => setFocus(i, true)));
+
+  function onKey(e) {
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      navigateBy(-1);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      navigateBy(1);
+    }
+  }
+  root.addEventListener('keydown', onKey);
+
+  /* ---------- autoplay ---------- */
+  function stopAuto() {
+    if (autoTimer) clearInterval(autoTimer);
+    autoTimer = 0;
+  }
+  function startAuto() {
+    stopAuto();
+    if (!o.autoplay || n < 2 || isReduced()) return;
+    autoTimer = setInterval(() => {
+      if (!hovered && !focused) navigateBy(1);
+    }, Math.max(o.autoplayDelay, 600));
+  }
+  const onEnter = () => {
+    hovered = true;
+  };
+  const onLeave = () => {
+    hovered = false;
+  };
+  const onFocusIn = () => {
+    focused = true;
+  };
+  const onFocusOut = () => {
+    focused = false;
+  };
+  root.addEventListener('mouseenter', onEnter);
+  root.addEventListener('mouseleave', onLeave);
+  root.addEventListener('focusin', onFocusIn);
+  root.addEventListener('focusout', onFocusOut);
+  startAuto();
+
+  paintActive(0);
+  layout(pos);
+
+  const api = {
+    destroy() {
+      killTween();
+      clearTimeout(wheelTimer);
+      stopAuto();
+      ro.disconnect();
+      root.removeEventListener('wheel', onWheel);
+      root.removeEventListener('pointerdown', onDown);
+      root.removeEventListener('pointermove', onMove);
+      root.removeEventListener('pointerup', onUp);
+      root.removeEventListener('pointercancel', onUp);
+      root.removeEventListener('keydown', onKey);
+      root.removeEventListener('mouseenter', onEnter);
+      root.removeEventListener('mouseleave', onLeave);
+      root.removeEventListener('focusin', onFocusIn);
+      root.removeEventListener('focusout', onFocusOut);
+      root.innerHTML = '';
+      root.classList.remove('v-depth');
+      root.removeAttribute('role');
+      root.removeAttribute('aria-roledescription');
+      root.removeAttribute('aria-label');
+      root.style.removeProperty('--dc-perspective');
+      if (root.__velaDepthCarousel === api) delete root.__velaDepthCarousel;
+    },
+    goTo(index, animate = true) {
+      setFocus(index, animate);
+    },
+    next() {
+      navigateBy(1);
+    },
+    prev() {
+      navigateBy(-1);
+    },
+  };
+  root.__velaDepthCarousel = api;
+  return api;
+}
+
+  /* ---------- 叠卡（vela-ui depth-carousel 核心）：点最前面的照片打开灯箱 ---------- */
+  var depthApi=null;
   function renderDepth(t,stage){
-    var n=t.photos.length;
-    state.dcPos=((state.dcPos%n)+n)%n;
-    var sc=Math.min(1,Math.max(.52,(stage.clientWidth-24)/430));
-    var cardW=260*sc,cardH=340*sc,depth=190*sc,spread=68*sc,tilt=20;
-    var html='<div class="dc" id="dc"><div class="dc-stage">';
-    t.photos.forEach(function(p,i){
-      html+='<div class="dc-card" data-i="'+i+'" style="width:'+cardW+'px;height:'+cardH+'px">'+
-        '<img src="'+photoSrc(p,640)+'" alt="照片 '+(i+1)+'"><span class="dc-tint"></span></div>';
+    if(depthApi&&depthApi.destroy){depthApi.destroy();depthApi=null}
+    var items=t.photos.map(function(p,i){return {image:photoSrc(p,640),alt:'照片 '+(i+1)}});
+    stage.innerHTML='<div class="dc-frame"><section id="depthRoot"></section></div>'+
+      '<p class="dc-hint">左右滑动翻阅 · 点最前面的照片看大图</p>';
+    var root=$('#depthRoot');
+    var active=0;
+    depthApi=initDepthCarousel(root,{
+      items:items,cardWidth:280,cardHeight:360,radius:16,depth:190,spread:76,blur:4,
+      tint:'var(--lb-bg)',label:'叠卡浏览照片',slidesLabel:'选择照片',prevLabel:'上一张',nextLabel:'下一张',
+      onChange:function(i){active=i}
     });
-    html+='</div><button class="dc-arrow left" id="dcPrev" aria-label="上一张"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>'+
-      '<button class="dc-arrow right" id="dcNext" aria-label="下一张"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>'+
-      '<div class="dc-hint">左右滑动翻阅 · 点最前面的照片看大图</div><div class="dc-dots" id="dcDots"></div></div>';
-    stage.innerHTML=html;
-    var root=$('#dc'),cards=Array.prototype.slice.call(root.querySelectorAll('.dc-card'));
-    var dots='';for(var k=0;k<n;k++)dots+='<button class="dc-dot" data-i="'+k+'" aria-label="第 '+(k+1)+' 张"></button>';
-    $('#dcDots').innerHTML=dots;
-    var dotEls=Array.prototype.slice.call($('#dcDots').children);
-
-    function layout(pos){
-      root.scrollLeft=0;root.scrollTop=0;
-      for(var i=0;i<n;i++){
-        var d=i-pos;d=((d%n)+n)%n;if(d>n/2)d-=n;
-        var back=Math.max(0,d),az=Math.abs(d),shown=az<=3.6;
-        var tx=spread*d*sc,tz=-depth*d*sc,ry=tilt*Math.min(Math.max(d,0),1);
-        var op=d<0?Math.max(0,1+d):1;if(!shown)op=0;
-        var br=Math.max(.15,1-back*.2),bl=Math.min(6,(back/3.6)*6);
-        var c=cards[i];
-        c.style.transform='translate(-50%,-50%) translateX('+tx.toFixed(1)+'px) translateZ('+tz.toFixed(1)+'px) rotateY('+ry.toFixed(2)+'deg)';
-        c.style.opacity=op.toFixed(3);
-        c.style.filter='brightness('+br.toFixed(3)+') blur('+bl.toFixed(2)+'px)';
-        c.style.zIndex=String(Math.round(2000-d*20));
-        c.style.pointerEvents=(shown&&op>.05)?'auto':'none';
-        c.querySelector('.dc-tint').style.opacity=Math.min(.86,Math.max(0,back*.25)).toFixed(3);
-      }
-      var active=((Math.round(pos)%n)+n)%n;
-      dotEls.forEach(function(el,i){el.classList.toggle('on',i===active)});
-    }
-    function go(pos){state.dcPos=pos;layout(pos)}
-    function goIndex(idx){
-      var cur=Math.round(state.dcPos),delta=((idx-cur)%n+n)%n;
-      if(delta>n/2)delta-=n;go(cur+delta);
-    }
-    $('#dcPrev').onclick=function(){go(Math.round(state.dcPos)-1)};
-    $('#dcNext').onclick=function(){go(Math.round(state.dcPos)+1)};
-    dotEls.forEach(function(el,i){el.onclick=function(){goIndex(i)}});
-    cards.forEach(function(c,i){
-      c.onclick=function(){
-        if(root._dragged)return;
-        var active=((Math.round(state.dcPos)%n)+n)%n;
-        if(i===active)openLightbox(i);else goIndex(i);
-      };
-    });
-
-    var drag=null,stepPx=Math.max(cardW*.6,40);
-    root.addEventListener('pointerdown',function(e){
-      if(e.target.closest('.dc-arrow,.dc-dot'))return;
-      drag={x:e.clientX,start:state.dcPos,lastX:e.clientX,lastT:performance.now(),v:0,moved:false,id:e.pointerId};
-    });
-    root.addEventListener('pointermove',function(e){
-      if(!drag||drag.id!==e.pointerId)return;
-      var dx=e.clientX-drag.x;
-      if(!drag.moved&&Math.abs(dx)>5){
-        drag.moved=true;root._dragged=true;root.classList.add('dragging');
-        root.setPointerCapture?.(e.pointerId);
-      }
-      if(!drag.moved)return;
-      var now=performance.now(),dt=Math.max(now-drag.lastT,1);
-      drag.v=(e.clientX-drag.lastX)/dt;drag.lastX=e.clientX;drag.lastT=now;
-      state.dcPos=drag.start-dx/stepPx;layout(state.dcPos);
-    });
-    function endDrag(e){
-      if(!drag||drag.id!==e.pointerId)return;
-      var d=drag;drag=null;root.classList.remove('dragging');
-      if(!d.moved)return;
-      setTimeout(function(){root._dragged=false},60);
-      go(Math.round(state.dcPos-(d.v*180)/stepPx));
-    }
-    root.addEventListener('pointerup',endDrag);
-    root.addEventListener('pointercancel',endDrag);
-    root.addEventListener('wheel',function(e){
-      if(n<2)return;e.preventDefault();
-      var raw=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
-      state.dcPos+=Math.max(-.6,Math.min(.6,raw/(cardW*.9)));layout(state.dcPos);
-      clearTimeout(root._wt);root._wt=setTimeout(function(){go(Math.round(state.dcPos))},130);
-    },{passive:false});
-    root.addEventListener('keydown',function(e){
-      if(e.key==='ArrowLeft'){e.preventDefault();go(Math.round(state.dcPos)-1)}
-      if(e.key==='ArrowRight'){e.preventDefault();go(Math.round(state.dcPos)+1)}
-    });
-    layout(state.dcPos);
+    /* capture 阶段先于组件的 setFocus 判断当前张，避免切卡时误开灯箱 */
+    var downX=0,downY=0,dragged=false;
+    root.addEventListener('pointerdown',function(e){downX=e.clientX;downY=e.clientY;dragged=false});
+    root.addEventListener('pointermove',function(e){if(Math.abs(e.clientX-downX)>6||Math.abs(e.clientY-downY)>6)dragged=true});
+    root.addEventListener('click',function(e){
+      var c=e.target&&e.target.closest&&e.target.closest('.v-depth__card');if(!c)return;
+      var i=parseInt(c.dataset.card,10);
+      if(dragged){dragged=false;return}
+      if(i===active)openLightbox(i);
+    },true);
   }
 
   /* Circular Gallery：弧形长廊 + 边缘渐隐 + 点击展开（复刻 React Bits CircularGallery） */
@@ -2090,7 +3270,7 @@ more --ease-smooth-out: Easing
     layout();
   }
 
-  /* ---------- 管理页 ---------- */
+  /* ---------- 管理页（vela-ui：flip-card 数据说明 / count-up 统计 / accordion 设置分组） ---------- */
   function renderBackup(){
     var used=byteSize(),pct=Math.min(100,used/(5*1048576)*100);
     var photos=0,legacy=0;
@@ -2100,26 +3280,75 @@ more --ease-smooth-out: Easing
       var on=tp===v;
       return '<button type="button" role="tab" data-theme-pref="'+v+'" aria-selected="'+on+'"'+(on?' class="active"':'')+'>'+label+'</button>';
     }
-    $('#view-backup').innerHTML=
-      '<div class="sc-card"><b>照片保存在哪里</b>'+
-      '<p>画廊不复制照片，只记住手机相册里每张照片的位置。移除旅行或卸掉 App，相册里的原图都不受影响；相册里删掉原图后，这里会显示「原图已不在相册」。</p>'+
-      '<div class="stat-row"><div class="stat"><b>'+state.trips.length+'</b><small>次旅行</small></div>'+
-      '<div class="stat"><b>'+photos+'</b><small>张照片</small></div>'+
-      '<div class="stat"><b>'+fmtSize(used)+'</b><small>索引占用</small></div></div></div>'+
-      '<div class="sc-card"><b>外观</b><p>默认跟随系统，也可以手动指定</p>'+
-      '<div class="sc-seg" id="themeSeg" role="tablist" aria-label="外观主题">'+
-      segBtn('auto','跟随系统')+segBtn('light','浅色')+segBtn('dark','深色')+'</div>'+
-      '<div class="setting-row"><div><b>大字号</b><small>只放大文字，不改布局</small></div>'+
-      '<button type="button" class="sc-switch" id="bigSwitch" role="switch" aria-checked="'+bigOn+'" aria-label="大字号"></button></div></div>'+
-      '<div class="sc-card"><b>备份与迁移</b>'+
-      '<p>导出的文件只包含旅行信息和照片索引，体积很小。换手机后索引不会自动对应，建议在同台手机内用来防丢。</p>'+
-      '<div class="meter"><i style="width:'+pct.toFixed(1)+'%"></i></div>'+
-      '<div class="meter-note">索引占用 '+fmtSize(used)+(legacy?'（含 '+legacy+' 张旧版内嵌照片）':'')+'</div>'+
-      '<div class="backup-actions"><button class="sc-btn-primary" id="exportBtn">导出 JSON 备份</button>'+
-      '<button class="sc-btn-ghost" id="importBtn">导入备份</button></div></div>'+
-      '<div class="sc-card"><b>清空</b><p>清空会移除全部旅行与照片索引，手机相册里的原图不受影响。建议先导出备份。</p>'+
-      '<div class="backup-actions"><button class="sc-btn-warn" id="clearBtn">清空全部</button></div></div>'+
+    function accItem(id,title,open,body){
+      return '<div class="v-accordion__item'+(open?' is-open':'')+'">'+
+        '<button class="v-accordion__trigger" type="button" aria-expanded="'+open+'" aria-controls="acc-'+id+'" id="acc-t-'+id+'">'+title+
+        '<svg class="v-accordion__icon" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 7 L9 12 L14 7"/></svg></button>'+
+        '<div class="v-accordion__panel" id="acc-'+id+'" role="region" aria-labelledby="acc-t-'+id+'"><div class="v-accordion__inner">'+
+        '<div class="v-accordion__content">'+body+'</div></div></div></div>';
+    }
+    function stat(target,label){
+      return '<div class="stat"><b class="v-count" data-target="'+target+'" data-done="false" aria-label="'+target+' '+label+'">'+
+        '<span class="v-count__value">'+target+'</span></b><small>'+label+'</small></div>';
+    }
+    var v=$('#view-backup');
+    v.innerHTML=
+      '<div class="info-flip v-flip" id="infoFlip" tabindex="0" role="button" aria-pressed="false" aria-label="数据说明：点按翻面查看">'+
+        '<div class="v-flip__inner">'+
+          '<div class="v-flip__face v-flip__face--front">'+
+            '<p class="v-flip__eyebrow">数据说明</p>'+
+            '<h3 class="v-flip__title">照片还在相册里</h3>'+
+            '<p class="v-flip__text">拾途只记住每张照片的位置，不复制原图。点按翻面，看换机和卸载后会发生什么。</p>'+
+          '</div>'+
+          '<div class="v-flip__face v-flip__face--back">'+
+            '<p class="v-flip__eyebrow">原图不受影响</p>'+
+            '<h3 class="v-flip__title">卸掉 App 也不丢</h3>'+
+            '<p class="v-flip__text">移除旅行或卸载 App，相册里的原图都在；相册里删掉原图后，这里会显示「原图已不在相册」。</p>'+
+          '</div>'+
+        '</div>'+
+      '</div>'+
+      '<div class="sc-card"><div class="stat-row">'+stat(state.trips.length,'次旅行')+stat(photos,'张照片')+
+        '<div class="stat"><b>'+fmtSize(used)+'</b><small>索引占用</small></div></div></div>'+
+      '<div class="v-accordion sc-accordion" id="settingsAcc">'+
+        accItem('look','外观',true,
+          '<p class="acc-desc">默认跟随系统，也可以手动指定</p>'+
+          '<div class="sc-seg" id="themeSeg" role="tablist" aria-label="外观主题">'+segBtn('auto','跟随系统')+segBtn('light','浅色')+segBtn('dark','深色')+'</div>'+
+          '<div class="setting-row"><div><b>大字号</b><small>只放大文字，不改布局</small></div>'+
+          '<button type="button" class="sc-switch" id="bigSwitch" role="switch" aria-checked="'+bigOn+'" aria-label="大字号"></button></div>')+
+        accItem('backup','备份与迁移',true,
+          '<p class="acc-desc">导出的文件只包含旅行信息和照片索引，体积很小。换手机后索引不会自动对应，建议在同台手机内用来防丢。</p>'+
+          '<div class="meter"><i style="width:'+pct.toFixed(1)+'%"></i></div>'+
+          '<div class="meter-note">索引占用 '+fmtSize(used)+(legacy?'（含 '+legacy+' 张旧版内嵌照片）':'')+'</div>'+
+          '<div class="backup-actions"><button class="sc-btn-primary v-ripple" id="exportBtn">导出 JSON 备份</button>'+
+          '<button class="sc-btn-ghost v-ripple" id="importBtn">导入备份</button></div>')+
+        accItem('clear','清空数据',false,
+          '<p class="acc-desc">清空会移除全部旅行与照片索引，手机相册里的原图不受影响。建议先导出备份。</p>'+
+          '<div class="backup-actions"><button class="sc-btn-warn v-ripple" id="clearBtn">清空全部</button></div>')+
+      '</div>'+
       '<div class="sc-card about"><div class="about-mark">'+ICON.image+'</div><div class="about-txt"><b>拾途 · 旅行画廊</b><span>v'+VER+' · 单文件 HTML · 可离线使用</span></div></div>';
+
+    /* flip-card：点按 / Enter / Space 翻面（不靠 hover / focus 自动翻，避免触屏焦点卡住翻不回来） */
+    var flip=$('#infoFlip');
+    flip.onclick=function(){
+      var on=flip.getAttribute('data-flipped')!=='true';
+      flip.setAttribute('data-flipped',String(on));
+      flip.setAttribute('aria-pressed',String(on));
+    };
+    flip.onkeydown=function(e){
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();flip.click()}
+    };
+    /* accordion-morph：互斥展开，面板高度由 grid-template-rows 过渡 */
+    v.querySelectorAll('.v-accordion__trigger').forEach(function(trig){
+      trig.onclick=function(){
+        var item=trig.closest('.v-accordion__item');
+        var willOpen=!item.classList.contains('is-open');
+        v.querySelectorAll('.v-accordion__item').forEach(function(other){
+          other.classList.remove('is-open');
+          other.querySelector('.v-accordion__trigger').setAttribute('aria-expanded','false');
+        });
+        if(willOpen){item.classList.add('is-open');trig.setAttribute('aria-expanded','true')}
+      };
+    });
     $('#themeSeg').querySelectorAll('button').forEach(function(b){
       b.onclick=function(){
         try{localStorage.setItem(THEME_KEY,b.dataset.themePref)}catch(e){}
@@ -2141,13 +3370,183 @@ more --ease-smooth-out: Easing
       a.download='旅行画廊备份-'+new Date().toISOString().slice(0,10)+'.json';
       document.body.appendChild(a);a.click();a.remove();
       setTimeout(function(){URL.revokeObjectURL(a.href)},3000);
-      toast('已导出备份');
+      toast('已导出备份','success');
     };
     $('#importBtn').onclick=function(){pendingFileTarget='json';$('#jsonPicker').click()};
     $('#clearBtn').onclick=function(){confirmSheet('清空全部相册？','所有旅行与照片都会从本机删除，建议先导出备份。',function(){
-      state.trips=[];save();setView('home');toast('已清空');
+      state.trips=[];save();setView('home');toast('已清空','success');
     })};
+    runCountUps(v);
   }
+
+  /* ---------- vela-ui 交互：水波按钮 / 长按·右键菜单 / 数字滚动 ---------- */
+  function tokenMs(name,fallback){
+    var raw=getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    if(!raw)return fallback;
+    if(raw.slice(-2)==='ms')return parseFloat(raw);
+    if(raw.slice(-1)==='s')return parseFloat(raw)*1000;
+    var n=parseFloat(raw);return isNaN(n)?fallback:n;
+  }
+
+  /* ripple-button：水波从落点扩散；减弱动态时不扩散（组件 CSS 同样隐藏水波） */
+  function attachRipple(){
+    document.addEventListener('click',function(e){
+      var btn=e.target&&e.target.closest&&e.target.closest('.v-ripple');
+      if(!btn||btn.disabled)return;
+      if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+      var rect=btn.getBoundingClientRect();
+      var wave=document.createElement('span');
+      wave.className='v-ripple__wave';wave.setAttribute('aria-hidden','true');
+      var x=e.detail===0?rect.width/2:e.clientX-rect.left;
+      var y=e.detail===0?rect.height/2:e.clientY-rect.top;
+      wave.style.setProperty('--x',x+'px');wave.style.setProperty('--y',y+'px');
+      btn.appendChild(wave);
+      wave.addEventListener('animationend',function(){wave.remove()});
+    });
+  }
+
+  /* count-up：管理页统计数字从 0 滚到目标值（时长取 --v-dur-3） */
+  function runCountUps(scope){
+    if(!scope)return;
+    var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    Array.prototype.forEach.call(scope.querySelectorAll('.v-count[data-target]'),function(el){
+      var target=Number(el.dataset.target||0);
+      var val=el.querySelector('.v-count__value');
+      if(!val)return;
+      if(reduced||!(target>0)){val.textContent=String(target);el.dataset.done='true';return}
+      var dur=Math.max(tokenMs('--v-dur-3',300)*2,1),t0=performance.now();
+      function tick(now){
+        if(!document.contains(el))return;
+        var t=Math.min(1,(now-t0)/dur),eased=1-Math.pow(1-t,3);
+        val.textContent=String(Math.round(target*eased));
+        if(t<1)requestAnimationFrame(tick);
+        else{val.textContent=String(target);el.dataset.done='true'}
+      }
+      requestAnimationFrame(tick);
+    });
+  }
+
+  /* context-menu：长按旅行卡 / 网格照片、右键、聚焦后按菜单键（Shift+F10）打开 */
+  var ctxReturn=null,ctxItems=[],ctxSuppressUntil=0,ctxPress=null;
+  function closeCtx(restore){
+    var m=$('#ctxMenu');if(!m||!m.classList.contains('is-open'))return false;
+    m.classList.remove('is-open');m.setAttribute('aria-hidden','true');
+    var r=ctxReturn;ctxReturn=null;
+    if(restore&&r&&r.focus&&document.contains(r))try{r.focus({preventScroll:true})}catch(e){}
+    return true;
+  }
+  function openCtx(x,y,items,trigger){
+    var m=$('#ctxMenu'),list=$('#ctxMenuList');if(!m||!list||!items||!items.length)return;
+    ctxReturn=trigger||document.activeElement;ctxItems=items;
+    list.innerHTML='';
+    items.forEach(function(it){
+      var b=document.createElement('button');
+      b.type='button';b.className='v-ctx__item'+(it.danger?' v-ctx__item--danger':'');
+      b.setAttribute('role','menuitem');b.dataset.act=it.act||'';
+      var s=document.createElement('span');s.textContent=it.label;b.appendChild(s);
+      list.appendChild(b);
+    });
+    m.classList.add('is-open');m.setAttribute('aria-hidden','false');
+    var mw=list.offsetWidth||200,mh=list.offsetHeight||items.length*44+16;
+    m.style.setProperty('--cx',Math.max(8,Math.min(x,window.innerWidth-mw-8))+'px');
+    m.style.setProperty('--cy',Math.max(8,Math.min(y,window.innerHeight-mh-8))+'px');
+    var first=list.querySelector('.v-ctx__item');
+    if(first)try{first.focus({preventScroll:true})}catch(e){}
+  }
+  function tripById(id){
+    for(var i=0;i<state.trips.length;i++)if(state.trips[i].id===id)return state.trips[i];
+    return null;
+  }
+  function tripMenuItems(t){
+    return [
+      {act:'edit',label:'编辑旅行信息',run:function(){openTripSheet(t)}},
+      {act:'del',label:'删除这次旅行',danger:true,run:function(){
+        confirmSheet('删除这次旅行？','「'+esc(t.title)+'」的 '+t.photos.length+' 张照片会从画廊移除；手机相册里的原图不受影响。',function(){
+          state.trips=state.trips.filter(function(x){return x.id!==t.id});save();setView('home');toast('已删除旅行','success');
+        });
+      }}
+    ];
+  }
+  function photoMenuItems(t,i){
+    return [
+      {act:'cover',label:'设为封面',run:function(){t.coverIdx=i;save();toast('已设为封面','success')}},
+      {act:'del',label:'删除这张照片',danger:true,run:function(){
+        confirmSheet('移除这张照片？','只从这次旅行里移除，手机相册中的原图不会被删除。',function(){
+          t.photos.splice(i,1);
+          if(!t.photos.length)t.coverIdx=0;else if(t.coverIdx>=t.photos.length)t.coverIdx=0;
+          save();renderDetail();toast('已移除照片','success');
+        });
+      }}
+    ];
+  }
+  function openCtxForTarget(el,x,y){
+    if(!el)return;
+    if(el.classList.contains('trip-card')){
+      var t=tripById(el.dataset.id);if(t)openCtx(x,y,tripMenuItems(t),el);
+    }else if(el.classList.contains('photo-item')){
+      var cur=currentTrip();var idx=parseInt(el.dataset.i,10);
+      if(cur&&!isNaN(idx))openCtx(x,y,photoMenuItems(cur,idx),el);
+    }
+  }
+  $('#ctxMenuList').addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('.v-ctx__item');if(!b)return;
+    var act=b.dataset.act;
+    var item=ctxItems.filter(function(x){return x.act===act})[0];
+    closeCtx(true);
+    if(item&&typeof item.run==='function')item.run();
+  });
+  document.addEventListener('contextmenu',function(e){
+    var el=e.target&&e.target.closest&&e.target.closest('.trip-card,.photo-item');
+    if(!el)return;
+    e.preventDefault();
+    if(ctxPress){clearTimeout(ctxPress.timer);ctxPress=null}
+    openCtxForTarget(el,e.clientX,e.clientY);
+  });
+  document.addEventListener('pointerdown',function(e){
+    var m=$('#ctxMenu');
+    if(m&&m.classList.contains('is-open')&&e.target.closest&&!e.target.closest('#ctxMenu'))closeCtx(false);
+    if(e.pointerType==='mouse')return;
+    var el=e.target.closest&&e.target.closest('.trip-card,.photo-item');
+    if(!el)return;
+    var x=e.clientX,y=e.clientY;
+    if(ctxPress)clearTimeout(ctxPress.timer);
+    ctxPress={x:x,y:y,timer:setTimeout(function(){
+      ctxPress=null;ctxSuppressUntil=performance.now()+700;
+      openCtxForTarget(el,x,y);
+    },480)};
+  },{passive:true});
+  document.addEventListener('pointermove',function(e){
+    if(!ctxPress)return;
+    if(Math.abs(e.clientX-ctxPress.x)>8||Math.abs(e.clientY-ctxPress.y)>8){clearTimeout(ctxPress.timer);ctxPress=null}
+  },{passive:true});
+  document.addEventListener('pointerup',function(){if(ctxPress){clearTimeout(ctxPress.timer);ctxPress=null}},{passive:true});
+  document.addEventListener('pointercancel',function(){if(ctxPress){clearTimeout(ctxPress.timer);ctxPress=null}},{passive:true});
+  document.addEventListener('click',function(e){
+    if(performance.now()<ctxSuppressUntil&&e.target.closest&&e.target.closest('.trip-card,.photo-item')){
+      e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+    }
+  },true);
+  document.addEventListener('keydown',function(e){
+    var m=$('#ctxMenu');
+    if(m&&m.classList.contains('is-open')){
+      var items=Array.prototype.slice.call(m.querySelectorAll('.v-ctx__item'));
+      var i=items.indexOf(document.activeElement);
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeCtx(true);return}
+      if(e.key==='ArrowDown'){e.preventDefault();items[(i+1+items.length)%items.length].focus();return}
+      if(e.key==='ArrowUp'){e.preventDefault();items[(i-1+items.length)%items.length].focus();return}
+      if(e.key==='Home'){e.preventDefault();items[0].focus();return}
+      if(e.key==='End'){e.preventDefault();items[items.length-1].focus();return}
+      if(e.key==='Tab'){closeCtx(true);return}
+    }
+    if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){
+      var el=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.trip-card,.photo-item');
+      if(!el)return;
+      e.preventDefault();
+      var r=el.getBoundingClientRect();
+      openCtxForTarget(el,r.left+Math.min(24,r.width/2),r.top+Math.min(24,r.height/2));
+    }
+  },true);
+
 
   /* ---------- 弹层（.sc-sheet）：打开时焦点移入，关闭后回到触发处 ---------- */
   var sheetReturn=null;
@@ -2176,19 +3575,19 @@ more --ease-smooth-out: Easing
       '<div class="field"><label for="fTitle">旅行名称 *</label><input class="sc-input" id="fTitle" maxlength="40" placeholder="例如：国庆 · 云南自驾" value="'+esc(t?t.title:'')+'"></div>'+
       '<div class="field"><label for="fDate">出发日期</label><input class="sc-input" id="fDate" type="date" value="'+esc(t?t.date:'')+'"></div>'+
       '<div class="field"><label for="fPlace">地点 / 备注</label><input class="sc-input" id="fPlace" maxlength="50" placeholder="例如：大理 · 丽江" value="'+esc(t?t.place:'')+'"></div>'+
-      '<div class="sheet-actions"><button class="sc-btn-ghost" id="sCancel">取消</button>'+
-      '<button class="sc-btn-primary" id="sOk">'+(isNew?'创建':'保存')+'</button></div>';
+      '<div class="sheet-actions"><button class="sc-btn-ghost v-ripple" id="sCancel">取消</button>'+
+      '<button class="sc-btn-primary v-ripple" id="sOk">'+(isNew?'创建':'保存')+'</button></div>';
     openSheet();
     $('#sCancel').onclick=closeSheet;
     $('#sOk').onclick=function(){
       var title=$('#fTitle').value.trim();
-      if(!title){toast('请填写旅行名称');$('#fTitle').focus();return}
+      if(!title){toast('请填写旅行名称','error');$('#fTitle').focus();return}
       var date=$('#fDate').value,place=$('#fPlace').value.trim();
       if(isNew){
         var nt={id:uid(),title:title,date:date,place:place,photos:[],coverIdx:0,createdAt:Date.now()};
-        state.trips.unshift(nt);save();closeSheet();setView('detail',nt.id);toast('已创建「'+title+'」');
+        state.trips.unshift(nt);save();closeSheet();setView('detail',nt.id);toast('已创建「'+title+'」','success');
       }else{
-        t.title=title;t.date=date;t.place=place;save();closeSheet();setView('detail',t.id);toast('已保存');
+        t.title=title;t.date=date;t.place=place;save();closeSheet();setView('detail',t.id);toast('已保存','success');
       }
     };
   }
@@ -2196,8 +3595,8 @@ more --ease-smooth-out: Easing
 
   function confirmSheet(title,msg,onOk){
     $('#sheet').innerHTML='<div class="sc-sheet-bar"></div><h3>'+esc(title)+'</h3><p class="sheet-desc">'+msg+'</p>'+
-      '<div class="sheet-actions"><button class="sc-btn-ghost" id="cCancel">取消</button>'+
-      '<button class="sc-btn-warn" id="cOk">确认删除</button></div>';
+      '<div class="sheet-actions"><button class="sc-btn-ghost v-ripple" id="cCancel">取消</button>'+
+      '<button class="sc-btn-warn v-ripple" id="cOk">确认删除</button></div>';
     openSheet();
     $('#cCancel').onclick=closeSheet;
     $('#cOk').onclick=function(){closeSheet();onOk()};
@@ -2229,10 +3628,10 @@ more --ease-smooth-out: Easing
     if(save()){
       renderDetail();
       updateDetailHead(t);
-      toast('已加入 '+ok+' 张照片');
+      toast('已加入 '+ok+' 张照片','success');
     }
   };
-  window.__onPickDenied=function(){toast('需要允许访问相册才能添加照片')};
+  window.__onPickDenied=function(){toast('需要允许访问相册才能添加照片','error')};
 
   /* 系统返回键：唯一入口 window.dsBack()（见 soft-card-design-system / references/android.md › 返回键约定）。
      按叠层从最上层往下逐级消费，任何一层打开时返回 true（原生 MainActivity 只在拿到 true 时消费）；
@@ -2243,6 +3642,8 @@ more --ease-smooth-out: Easing
       if(window.__fanClose())return true;
     }
     if($('#lightbox').classList.contains('open')){closeLightbox();return true}
+    /* 1.5 长按 / 右键操作菜单（vela context-menu） */
+    if(closeCtx(true))return true;
     /* 2 模态弹层：新建/编辑、更多操作、删除确认、清空确认 */
     if($('#sheetMask').classList.contains('open')){closeSheet();return true}
     /* 3 全屏展开层：弧形长廊展开大图 */
@@ -2292,13 +3693,13 @@ more --ease-smooth-out: Easing
         t.photos.push({id:uid(),data:p.data,w:p.w,h:p.h,addedAt:Date.now()});
         ok++;done++;finish();
       }).catch(function(){
-        done++;toast('有照片无法读取，已跳过');finish();
+        done++;toast('有照片无法读取，已跳过','error');finish();
       });
     });
     function finish(){
       if(done<files.length)return;
       if(!ok)return;
-      if(save()){renderDetail();updateDetailHead(t);toast('已加入 '+ok+' 张照片')}
+      if(save()){renderDetail();updateDetailHead(t);toast('已加入 '+ok+' 张照片','success')}
     }
   });
 
@@ -2310,9 +3711,9 @@ more --ease-smooth-out: Easing
         var d=JSON.parse(fr.result);
         if(!d||!Array.isArray(d.trips))throw new Error('格式不对');
         confirmSheet('导入备份？','导入将覆盖当前所有旅行与照片（共 '+d.trips.length+' 次旅行）。',function(){
-          state.trips=d.trips;save();setView('home');toast('已导入备份');
+          state.trips=d.trips;save();setView('home');toast('已导入备份','success');
         });
-      }catch(e){toast('备份文件无法识别')}
+      }catch(e){toast('备份文件无法识别','error')}
     };
     fr.readAsText(f);
   });
@@ -2345,7 +3746,7 @@ more --ease-smooth-out: Easing
   $('#lbNext').onclick=function(){state.lbIndex++;showLb()};
   $('#lbCover').onclick=function(){
     var t=currentTrip();if(!t)return;
-    t.coverIdx=state.lbIndex;save();showLb();renderDetail();toast('已设为封面');
+    t.coverIdx=state.lbIndex;save();showLb();renderDetail();toast('已设为封面','success');
   };
   $('#lbDelete').onclick=function(){
     var t=currentTrip();if(!t)return;
@@ -2354,7 +3755,7 @@ more --ease-smooth-out: Easing
       t.photos.splice(state.lbIndex,1);
       if(!t.photos.length)t.coverIdx=0;
       else if(t.coverIdx>=t.photos.length)t.coverIdx=0;
-      save();renderDetail();toast('已移除照片');
+      save();renderDetail();toast('已移除照片','success');
     });
   };
   document.addEventListener('keydown',function(e){
@@ -2400,6 +3801,7 @@ more --ease-smooth-out: Easing
   }catch(e){}}
   load();
   applyTheme();applyFont();
+  attachRipple();
   setView('home');
 })();
 </script>

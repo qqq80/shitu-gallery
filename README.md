@@ -11,10 +11,14 @@
 
 - **旅行分组**：名称 / 日期 / 地点 / 封面，随时新增、编辑、删除
 - **四种展示方式**（详情页底部胶囊切换）
-  - 叠卡：CSS 3D 透视纵深叠卡（Depth Carousel 风格），箭头 / 拖拽 / 滚轮翻阅
+  - 叠卡：3D 纵深叠卡（内联 vela-ui `depth-carousel`），拖拽 / 方向键 / 点后排切到前景，点最前面看大图
   - 弧形：弯曲长廊 + 边缘渐隐（Circular Gallery 风格），点卡片展开
   - 扇形：Tilt photo gallery 动效，悬停展开、点击倾斜飞入、带角度飞回原位（含 Canvas 逐像素弯曲）
   - 网格：瀑布流，适合一次看全
+- **长按 / 右键操作菜单**：长按旅行卡或网格照片（桌面右键、键盘 Shift+F10 亦可）弹出 vela-ui `context-menu`，可直接编辑信息、设为封面、删除
+- **轻提示**：底部堆叠通知（vela-ui `toast-stack`），最多同时 3 条、带倒计时条、可手动关闭
+- **按压反馈**：主按钮 / 幽灵按钮 / 警示按钮带落点水波（vela-ui `ripple-button`，减弱动态时不扩散）
+- **管理页**：数据说明翻面卡（`flip-card`）、统计数字滚动（`count-up`）、外观 / 备份与迁移 / 清空数据折叠分组（`accordion-morph`）
 - **相册引用模式**（App 内）：调起系统相册多选，照片只记录 `MediaStore` id；原生按宽度档位（240/400/640/960/1280/1600/2560）解码缩放后经 `/photo/{id}?w=N` 路由提供，带内存 LRU 缓存
 - **兼容旧数据**：早期版本内嵌的 base64 照片照常显示，可与引用照片混排
 - **外观**：浅色 / 深色 / 跟随系统（只换设计令牌），大字号（`html[data-bigfont]`，跟随系统字体缩放，也可在「管理 › 外观」手动开关）
@@ -22,6 +26,7 @@
 - **动效克制**：保留 `prefers-reduced-motion` 回退
 - **返回键逐级返回**：页面只暴露 `window.dsBack()`，按 灯箱 → 弹层/确认框 → 弧形展开层 → 二级页 → 非首页页签 逐级消费，只有一级首页才交系统退出（见 `soft-card-design-system › references/android.md`）
 - **界面基准**：`soft-card-design-system` v4（浅灰底 + 白色大圆角卡片 + 单一强调色 + 毛玻璃悬浮底栏），`tokens.css` 与 `soft-card.css` 原样内联进页面，视觉与系统集成用它的令牌与组件（`tokens.css` 是唯一数值来源）
+- **动效组件**：内联 [vela-ui](https://github.com/qqq80/vela-ui) v0.5.0 的 7 个组件（`depth-carousel`、`ripple-button`、`count-up`、`toast-stack`、`context-menu`、`accordion-morph`、`flip-card`）；不引入它的主题与色板，`--v-*` 令牌统一桥接到 `--ui-*`，深色 / 大字随 soft-card 一起切换；组件的触控目标、圆角与按钮外观在「页面适配」段对齐规范
 - **零第三方依赖**：网页无任何外链资源；安卓壳不用 Gradle / AndroidX，只用 `aapt2`、`javac`、`d8`、`zipalign`、`apksigner`
 
 ## 目录结构
@@ -115,6 +120,7 @@ cd android
 
 - 扇形展示的动效参数与实现源自 [transitions.dev](https://transitions.dev) Community 的「Tilt photo gallery」配方
 - 叠卡 / 弧形展示的思路参考 [React Bits](https://www.reactbits.dev) 的 Depth Carousel 与 Circular Gallery
+- 叠卡轮播、水波按钮、数字滚动、堆叠通知、操作菜单、折叠面板、翻面卡内联自 [vela-ui](https://github.com/qqq80/vela-ui) v0.5.0（MIT）
 
 ## License
 
