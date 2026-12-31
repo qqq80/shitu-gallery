@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f6f3">
+<title>旅行画廊</title>
+<style>
+:root{
+  --bg:#f7f6f3; --surface:#ffffff; --surface-2:#f0eee8; --ink:#1c2421;
+  --muted:#6b7671; --accent:#14746f; --accent-deep:#0d5753; --accent-soft:#e2f1ee;
+  --line:#e6e4de; --danger:#b4433a; --radius:20px;
+  --shadow:0 8px 28px rgba(28,36,33,.06); --shadow-lg:0 18px 48px rgba(28,36,33,.14);
+  --ease:cubic-bezier(.22,.85,.28,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+  font:15px/1.55 system-ui,-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.app{max-width:880px;margin:0 auto;min-height:100dvh;padding:0 18px calc(104px + env(safe-area-inset-bottom))}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:flex-end;justify-content:space-between;
+  gap:14px;padding:calc(22px + env(safe-area-inset-top)) 0 16px;
+  background:linear-gradient(var(--bg) 78%,rgba(247,246,243,0))}
+.eyebrow{font-size:12px;letter-spacing:.14em;color:var(--accent);font-weight:700;margin-bottom:4px}
+h1{margin:0;font-size:30px;line-height:1.15;letter-spacing:-.02em;font-weight:750}
+.sub{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.icon-btn{width:40px;height:40px;border-radius:14px;background:var(--surface);border:1px solid var(--line);
+  display:grid;place-items:center;box-shadow:var(--shadow);transition:transform .18s var(--ease),background .18s}
+.icon-btn:active{transform:scale(.93)}
+.icon-btn svg{width:19px;height:19px}
+.btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  padding:11px 18px;border-radius:14px;background:var(--accent);color:#fff;font-weight:650;
+  box-shadow:0 6px 18px rgba(20,116,111,.22);transition:transform .18s var(--ease),background .18s}
+.btn-primary:hover{background:var(--accent-deep)}
+.btn-primary:active{transform:scale(.96)}
+.btn-primary svg{width:17px;height:17px}
+.btn-ghost{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:10px 14px;border-radius:12px;background:var(--surface-2);color:var(--ink);font-weight:600}
+.btn-ghost:active{transform:scale(.96)}
+.btn-ghost svg{width:16px;height:16px}
+.btn-danger{color:var(--danger);background:#fbeceb}
+
+.view{display:none}
+.view.active{display:block;animation:viewIn .3s var(--ease) both}
+.view.from-right.active{animation-name:viewInRight}
+@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes viewInRight{from{opacity:0;transform:translateX(22px)}to{opacity:1;transform:none}}
+
+.section-head{display:flex;align-items:center;justify-content:space-between;margin:8px 0 14px}
+.section-head h2{margin:0;font-size:16px;font-weight:700}
+.section-head span{font-size:12px;color:var(--muted)}
+
+.trip-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.trip-card{background:var(--surface);border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);
+  box-shadow:var(--shadow);text-align:left;width:100%;padding:0;transition:transform .22s var(--ease),box-shadow .22s;
+  animation:cardIn .4s var(--ease) both}
+.trip-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg)}
+.trip-card:active{transform:scale(.98)}
+@keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.cover{aspect-ratio:4/3;background:linear-gradient(135deg,#dfece9,#f3ede2);position:relative;overflow:hidden}
+.cover img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s var(--ease)}
+.trip-card:hover .cover img{transform:scale(1.04)}
+.cover-empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--accent);opacity:.5}
+.cover-empty svg{width:42px;height:42px}
+.cover-badge{position:absolute;right:10px;bottom:10px;padding:4px 9px;border-radius:999px;
+  background:rgba(28,36,33,.62);color:#fff;font-size:11px;font-weight:600;backdrop-filter:blur(8px)}
+.trip-meta{padding:13px 14px 15px}
+.trip-title{font-size:15px;font-weight:700;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trip-sub{margin-top:4px;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:24px;padding:44px 22px;text-align:center;
+  margin-top:10px;animation:cardIn .4s var(--ease) both}
+.empty-art{width:76px;height:76px;margin:0 auto 16px;border-radius:22px;background:var(--accent-soft);
+  color:var(--accent);display:grid;place-items:center}
+.empty-art svg{width:36px;height:36px}
+.empty h3{margin:0 0 6px;font-size:18px}
+.empty p{margin:0 0 20px;font-size:13px;color:var(--muted)}
+
+.detail-bar{display:flex;align-items:center;gap:8px;margin:6px 0 14px}
+.back-btn{display:inline-flex;align-items:center;gap:5px;padding:8px 12px 8px 9px;border-radius:12px;
+  background:var(--surface);border:1px solid var(--line);font-weight:600;font-size:13px;box-shadow:var(--shadow)}
+.back-btn:active{transform:scale(.96)}
+.back-btn svg{width:17px;height:17px}
+.detail-actions{margin-left:auto;display:flex;gap:8px}
+.hero{position:relative;border-radius:24px;overflow:hidden;background:linear-gradient(135deg,#dfece9,#f3ede2);
+  min-height:210px;display:flex;align-items:flex-end;padding:22px;margin-bottom:16px;
+  box-shadow:var(--shadow);border:1px solid var(--line)}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 25%,rgba(16,26,23,.72))}
+.hero-txt{position:relative;z-index:1;color:#fff}
+.hero-txt h2{margin:0;font-size:24px;letter-spacing:-.01em;font-weight:750}
+.hero-txt p{margin:5px 0 0;font-size:13px;opacity:.92}
+.hero-empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--accent);opacity:.45}
+.hero-empty svg{width:54px;height:54px}
+.hero-empty ~ .hero-txt{color:var(--ink)}
+.hero-empty ~ .hero-txt p{color:var(--muted);opacity:1}
+.add-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;
+  padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.add-strip span{font-size:13px;color:var(--muted)}
+.photo-flow{column-count:2;column-gap:12px}
+.photo-item{break-inside:avoid;margin-bottom:12px;position:relative;border-radius:16px;overflow:hidden;
+  background:var(--surface-2);border:1px solid var(--line);padding:0;width:100%;display:block;
+  animation:cardIn .35s var(--ease) both;box-shadow:var(--shadow)}
+.photo-item img{width:100%;height:auto;display:block;transition:transform .45s var(--ease)}
+.photo-item:hover img{transform:scale(1.03)}
+.photo-item .idx{position:absolute;left:8px;top:8px;min-width:22px;height:22px;padding:0 6px;border-radius:8px;
+  background:rgba(28,36,33,.55);color:#fff;font-size:11px;display:grid;place-items:center;backdrop-filter:blur(6px)}
+.photo-item.cover::after{content:"封面";position:absolute;right:8px;top:8px;padding:3px 7px;border-radius:7px;
+  background:var(--accent);color:#fff;font-size:10px;font-weight:700}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:16px;box-shadow:var(--shadow);margin-bottom:14px}
+.panel h3{margin:0 0 4px;font-size:15px}
+.panel p{margin:0 0 14px;font-size:12px;color:var(--muted)}
+.meter{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin:10px 0 8px}
+.meter i{display:block;height:100%;border-radius:99px;background:var(--accent);transition:width .4s var(--ease)}
+.stat-row{display:flex;gap:10px;margin-top:12px}
+.stat{flex:1;background:var(--surface-2);border-radius:14px;padding:12px;text-align:center}
+.stat b{display:block;font-size:20px;line-height:1.2}
+.stat small{font-size:11px;color:var(--muted)}
+.backup-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+
+.bottom-nav{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  z-index:30;display:flex;gap:4px;padding:5px;background:rgba(255,255,255,.82);backdrop-filter:blur(18px);
+  border:1px solid rgba(255,255,255,.9);border-radius:999px;box-shadow:0 10px 32px rgba(28,36,33,.14)}
+.nav-btn{display:flex;align-items:center;gap:6px;padding:9px 18px;border-radius:999px;color:var(--muted);
+  font-size:13px;font-weight:650;transition:background .2s,color .2s,transform .2s var(--ease)}
+.nav-btn svg{width:17px;height:17px}
+.nav-btn.active{background:var(--accent);color:#fff;box-shadow:0 4px 12px rgba(20,116,111,.28)}
+.nav-btn:active{transform:scale(.95)}
+
+.sheet-mask{position:fixed;inset:0;z-index:50;background:rgba(16,26,23,.42);backdrop-filter:blur(3px);
+  display:none;align-items:flex-end;justify-content:center;padding:0 0 env(safe-area-inset-bottom)}
+.sheet-mask.open{display:flex;animation:fadeIn .2s both}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.sheet{width:100%;max-width:520px;background:var(--surface);border-radius:24px 24px 0 0;
+  padding:22px 20px calc(20px + env(safe-area-inset-bottom));box-shadow:var(--shadow-lg);
+  animation:sheetUp .3s var(--ease) both}
+@keyframes sheetUp{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+.sheet h3{margin:0 0 16px;font-size:18px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
+.field input{width:100%;padding:11px 13px;border-radius:12px;border:1px solid var(--line);
+  background:var(--bg);outline:none;transition:border .2s}
+.field input:focus{border-color:var(--accent)}
+.sheet-actions{display:flex;gap:8px;margin-top:18px}
+.sheet-actions>*{flex:1}
+
+.lightbox{position:fixed;inset:0;z-index:60;background:rgba(10,15,14,.96);display:none;
+  flex-direction:column;align-items:center;justify-content:center;touch-action:pan-y}
+.lightbox.open{display:flex;animation:fadeIn .22s both}
+.lb-img{max-width:100vw;max-height:74dvh;object-fit:contain;animation:lbIn .28s var(--ease) both}
+@keyframes lbIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.lb-bar{position:absolute;top:calc(14px + env(safe-area-inset-top));left:0;right:0;display:flex;
+  align-items:center;justify-content:space-between;padding:0 16px;color:#fff}
+.lb-bar span{font-size:13px;opacity:.82;letter-spacing:.04em}
+.lb-close{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center}
+.lb-close svg{width:20px;height:20px}
+.lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;
+  background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center}
+.lb-nav:disabled{opacity:.22}
+.lb-nav.left{left:10px}.lb-nav.right{right:10px}
+.lb-nav svg{width:22px;height:22px}
+.lb-foot{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center}
+.lb-foot button{padding:9px 14px;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;font-size:13px;font-weight:600}
+.lb-foot button.danger{color:#ffd5d1}
+
+.toast{position:fixed;left:50%;top:calc(18px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-14px);
+  z-index:80;max-width:88vw;padding:10px 16px;border-radius:12px;background:var(--ink);color:#fff;
+  font-size:13px;box-shadow:var(--shadow-lg);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s var(--ease)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media(max-width:520px){
+  .app{padding-left:14px;padding-right:14px}
+  h1{font-size:26px}
+  .trip-grid{gap:10px}
+  .trip-meta{padding:10px 11px 12px}
+  .trip-title{font-size:14px}
+  .hero{min-height:180px}
+  .nav-btn{padding:9px 14px}
+}
+/* ---------- 展示模式切换 ---------- */
+.mode-tabs{display:flex;gap:3px;padding:4px;background:var(--surface-2);border-radius:12px;flex-shrink:0}
+.mode-tab{padding:6px 11px;border-radius:9px;font-size:12px;font-weight:650;color:var(--muted);
+  transition:background .2s,color .2s,transform .18s var(--ease)}
+.mode-tab.active{background:var(--surface);color:var(--accent);box-shadow:0 2px 8px rgba(28,36,33,.08)}
+.mode-tab:active{transform:scale(.95)}
+.add-strip{flex-wrap:wrap;padding:10px 12px;gap:8px}
+
+/* ---------- Depth Carousel（3D 纵深叠卡） ---------- */
+.dc{position:relative;height:410px;perspective:1400px;perspective-origin:50% 45%;
+  touch-action:pan-y;overflow:hidden;overflow:clip;border-radius:22px;margin-bottom:14px;user-select:none;
+  background:radial-gradient(ellipse at 50% 42%,#eef2f0 0%,#e5e2da 100%)}
+.dc-stage{position:absolute;inset:0;transform-style:preserve-3d}
+.dc-card{position:absolute;left:50%;top:46%;transform-style:preserve-3d;overflow:hidden;
+  background:#fff;box-shadow:0 18px 42px rgba(20,28,25,.24);cursor:pointer;
+  transition:transform .62s cubic-bezier(.22,1,.36,1),opacity .5s,filter .5s}
+.dc.dragging .dc-card{transition:none}
+.dc-card img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.dc-tint{position:absolute;inset:0;background:#05060a;opacity:0;pointer-events:none;transition:opacity .5s}
+.dc-arrow{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;
+  background:rgba(255,255,255,.86);color:var(--ink);display:grid;place-items:center;z-index:3000;
+  box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.dc-arrow:active{transform:translateY(-50%) scale(.92)}
+.dc-arrow.left{left:10px}.dc-arrow.right{right:10px}
+.dc-arrow svg{width:18px;height:18px}
+.dc-dots{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:6px;z-index:3000}
+.dc-dot{width:7px;height:7px;border-radius:99px;background:rgba(28,36,33,.28);transition:width .3s,background .3s}
+.dc-dot.on{width:22px;background:var(--accent)}
+.dc-hint{position:absolute;bottom:36px;left:0;right:0;text-align:center;font-size:11px;color:var(--muted);z-index:3000}
+
+/* ---------- Circular Gallery（弧形长廊） ---------- */
+.cg{position:relative;height:330px;overflow:hidden;overflow:clip;margin-bottom:14px;border-radius:22px;
+  background:linear-gradient(180deg,#eef2f0,#e8e5de);touch-action:pan-y;cursor:grab;user-select:none;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 12%,#000 88%,transparent 100%);
+  mask-image:linear-gradient(90deg,transparent 0%,#000 12%,#000 88%,transparent 100%)}
+.cg.dragging{cursor:grabbing}
+.cg-card{position:absolute;left:50%;top:50%;width:168px;height:216px;border-radius:14px;overflow:hidden;
+  background:#fff;box-shadow:0 14px 34px rgba(20,28,25,.20);will-change:transform,opacity,filter;
+  transition:transform .42s var(--ease),opacity .35s,width .42s var(--ease),height .42s var(--ease),filter .35s}
+.cg.dragging .cg-card{transition:none}
+.cg-card img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.cg.open{-webkit-mask-image:none;mask-image:none;background:linear-gradient(180deg,#161e1b,#161e1b)}
+.cg.open .cg-card{opacity:.06 !important;filter:brightness(.4) !important}
+.cg-expand{position:fixed;inset:0;z-index:55;display:none;align-items:center;justify-content:center;
+  background:rgba(16,26,23,.96);padding:56px 20px 88px}
+.cg-expand.on{display:flex;animation:fadeIn .24s both}
+.cg-expand img{max-width:100%;max-height:100%;object-fit:contain;border-radius:14px;
+  box-shadow:0 22px 60px rgba(0,0,0,.55);animation:lbIn .34s var(--ease) both;cursor:zoom-in}
+.cg-close{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:56;
+  width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center}
+.cg-close svg{width:20px;height:20px}
+.cg-hint{position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:11px;color:var(--muted);z-index:5;pointer-events:none}
+.cg.open .cg-hint{color:rgba(255,255,255,.7);z-index:6000}
+
+/* ---------- Tilt photo gallery（transitions.dev Community） ---------- */
+/* --stage-* 主题变量映射到本画廊的 token */
+:root{
+  --stage-bg:var(--bg);
+  --stage-fg:var(--ink);
+  --stage-muted:var(--muted);
+  --stage-border:var(--line);
+  --stage-surface:var(--surface);
+  --stage-accent:var(--accent);
+  --stage-on-accent:#fff;
+}
+
+/* @motion
+[Image open] lightbox photo
+--opentilt-open-dur: Duration
+--opentilt-open-ease: Easing
+more --opentilt-bend: Bend strength
+more --opentilt-bend-dur: Bend duration
+more --opentilt-bend-ease: Bend easing
+[Image close] lightbox photo
+--opentilt-close-dur: Duration
+--opentilt-close-ease: Easing
+[Stack fan] photo stack on hover
+--stack-open-dur: Duration
+--stack-open-ease: Easing
+--stack-spread: Spread
+more --stack-rotation: Rotation
+more --stack-scale: Hovered card scale
+more --stack-scale-dur: Hovered card duration
+more --stack-scale-ease: Hovered card easing
+more [Browse] cards moving through the stack
+--stack-close-dur: Duration
+--stack-close-ease: Easing
+--nav-fade-dur: Card and arrow fade
+more [Button press] cards, side buttons
+--press-scale: Scale
+--press-dur: Duration
+--ease-smooth-out: Easing
+*/
+:root{
+  --stack-open-dur: 410ms;
+  --stack-open-ease: cubic-bezier(0.31, 2.34, 0.64, 1);
+  --stack-close-dur: 360ms;
+  --stack-close-ease: cubic-bezier(0.34, 1.9, 0.64, 1);
+  --stack-scale-dur: 610ms;
+  --stack-scale-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --stack-scale: 1.04;
+  --stack-spread: 1.42;
+  --stack-rotation: 1;
+
+  --opentilt-open-dur: 620ms;
+  --opentilt-close-dur: 420ms;
+  --opentilt-open-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --opentilt-close-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --opentilt-closed-scale: 0.3;
+  --opentilt-open-w: 192px;
+  --opentilt-open-h: 240px;
+  --opentilt-bend: 28;
+  --opentilt-bend-dur: 300ms;
+  --opentilt-bend-ease: ease-out;
+
+  --nav-fade-dur: 200ms;
+  --press-scale: 0.99;
+  --press-dur: 150ms;
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --chip: rgba(0, 0, 0, 0.04);
+  --img-outline: rgba(0, 0, 0, 0.1);
+  --card-shadow: 0 0 0 1px rgba(0, 0, 0, 0.04), 0 8px 32px -4px rgba(0, 0, 0, 0.06), 0 1px 3px 0 rgba(0, 0, 0, 0.04);
+  --material-shadow: 0 4px 42px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  --raised-bg: var(--stage-surface);
+  --raised-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04), inset 0 0 0 1px rgba(0, 0, 0, 0.08), inset 0 -1px 0 0 rgba(0, 0, 0, 0.08);
+  --raised-hover: linear-gradient(rgba(0, 0, 0, 0.02), rgba(0, 0, 0, 0.02));
+}
+
+:where(.gallery, .lb) button {
+  font: inherit;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+:where(.gallery, .lb) p, :where(.gallery) h2 { margin: 0; }
+
+.gallery {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--stage-surface);
+  box-shadow: var(--card-shadow);
+  display: grid;
+  gap: 12px;
+  color: var(--stage-fg);
+  -webkit-font-smoothing: antialiased;
+}
+
+.g-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+.g-title { font-size: 16px; line-height: 22px; font-weight: 500; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-meta { font-size: 12px; line-height: 16px; font-weight: 400; color: var(--stage-muted); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.g-viewport {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.g-stack {
+  position: relative;
+  width: 184px;
+  height: 196px;
+  flex-shrink: 0;
+}
+.g-card {
+  --press-scale: 0.97;
+  --cx: 0px; --cy: 0px; --rot: 0deg;
+  --dx: 0px; --dy: 0px; --drot: 0deg; --z: 0;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--z, 0);
+  width: 128px;
+  height: 160px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--stage-surface);
+  box-shadow: var(--material-shadow);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  translate: var(--cx) var(--cy);
+  rotate: var(--rot);
+  scale: 1;
+  opacity: 1;
+  transition:
+    translate var(--stack-close-dur) var(--stack-close-ease),
+    rotate var(--stack-close-dur) var(--stack-close-ease),
+    scale var(--stack-scale-dur) var(--stack-scale-ease),
+    opacity var(--nav-fade-dur) var(--ease-smooth-out),
+    transform var(--press-dur) var(--ease-smooth-out);
+}
+.g-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.g-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--img-outline);
+  pointer-events: none;
+}
+.g-card.is-out { opacity: 0; pointer-events: none; }
+.g-card.is-lifted { opacity: 0; transition: none; }
+
+/* The fan is a class (set from JS), not :hover, so it stays put while the photo is open */
+.g-stack.is-fanned .g-card {
+  translate:
+    calc(var(--cx) + var(--dx))
+    calc(var(--cy) + var(--dy) * var(--stack-spread));
+  rotate: calc(var(--rot) + var(--drot) * var(--stack-rotation));
+  transition:
+    translate var(--stack-open-dur) var(--stack-open-ease),
+    rotate var(--stack-open-dur) var(--stack-open-ease),
+    scale var(--stack-scale-dur) var(--stack-scale-ease),
+    opacity var(--nav-fade-dur) var(--ease-smooth-out),
+    transform var(--press-dur) var(--ease-smooth-out);
+}
+@media (hover: hover) {
+  .g-stack:not(.is-held) .g-card.is-front:hover { scale: var(--stack-scale); }
+}
+.g-card:not(.is-front) { cursor: default; }
+.g-card.is-front:is(:active,.is-pressed) { transform: scale(var(--press-scale)); }
+.g-card:focus-visible { outline: none; }
+.g-card:focus-visible::after { box-shadow: inset 0 0 0 2px var(--stage-accent), inset 0 0 0 4px var(--stage-surface); }
+
+.g-nav {
+  --press-scale: 0.95;
+  position: relative;
+  z-index: 40;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--stage-muted);
+  box-shadow: var(--raised-shadow);
+  transition:
+    transform var(--press-dur) var(--ease-smooth-out),
+    opacity var(--nav-fade-dur) var(--ease-smooth-out);
+}
+:where(.gallery) .g-nav { background: var(--raised-bg); }
+@media (hover: hover) and (pointer: fine) { .g-nav:hover { background-image: var(--raised-hover); } }
+.g-nav:is(:active,.is-pressed) { transform: scale(var(--press-scale)); }
+
+.gallery :focus-visible:not(.g-card), .lb :focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--stage-surface), 0 0 0 4px var(--stage-accent);
+}
+
+.g-hint { margin-top: 2px; text-align: center; font-size: 11px; color: var(--stage-muted) }
+
+/* Lightbox (no backdrop) */
+.lb {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  pointer-events: none;
+}
+.lb.is-open { pointer-events: auto; }
+.lb[hidden] { display: none; }
+
+/* Image open tilt (Pro recipe) */
+.t-opentilt-card {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  position: relative;
+  display: block;
+  width: var(--opentilt-open-w);
+  height: var(--opentilt-open-h);
+  border-radius: 24px;
+  overflow: visible;
+  cursor: pointer;
+  background: #eeeeef;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.06),
+    0 2px 6px rgba(0, 0, 0, 0.05),
+    0 4px 42px rgba(0, 0, 0, 0.06);
+  -webkit-tap-highlight-color: transparent;
+  transform-origin: center;
+  /* the thumbnail's position is a translate, so the flight starts exactly on the card */
+  translate: var(--from-x, 0px) var(--from-y, 0px);
+  scale: var(--opentilt-closed-scale);
+  rotate: var(--from-rot, 0deg);
+  transform: rotateX(0deg) rotateY(0deg) translateZ(0);
+  will-change: scale, transform;
+  transition:
+    rotate var(--opentilt-close-dur) var(--opentilt-close-ease),
+    scale var(--opentilt-close-dur) var(--opentilt-close-ease),
+    translate var(--opentilt-close-dur) var(--opentilt-close-ease),
+    border-radius var(--opentilt-close-dur) var(--opentilt-close-ease);
+}
+.t-opentilt-card.is-prep { transition: none; animation: none; }
+.t-opentilt-canvas {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+}
+.t-opentilt-card.is-bending { background: transparent; }
+.t-opentilt-card.is-bending .t-opentilt-img { visibility: hidden; }
+.t-opentilt-card.is-bending .t-opentilt-canvas { display: block; }
+
+.t-opentilt-card.is-open {
+  border-radius: 16px;
+  scale: 1;
+  rotate: 0deg;
+  translate: 0px 0px;
+  transition:
+    rotate var(--opentilt-open-dur) var(--opentilt-open-ease),
+    scale var(--opentilt-open-dur) var(--opentilt-open-ease),
+    translate var(--opentilt-open-dur) var(--opentilt-open-ease),
+    border-radius var(--opentilt-open-dur) var(--opentilt-open-ease);
+}
+
+.t-opentilt-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g-card, .g-stack.is-fanned .g-card { transition: opacity var(--nav-fade-dur) linear !important; }
+  .g-stack:not(.is-held) .g-card.is-front:hover { scale: 1; }
+  .g-card.is-front:is(:active,.is-pressed), .g-nav:is(:active,.is-pressed) { transform: none; }
+  .t-opentilt-card,
+  .t-opentilt-card.is-open { animation: none !important; transition: none !important; }
+}
+@media(prefers-reduced-motion:reduce){
+  :where(*):not(.g-card):not(.t-opentilt-card){animation-duration:.01ms !important;transition-duration:.01ms !important}
+}
+
+:where(button,[role="button"],[role="tab"],[role="menuitem"],[role="option"],[role="switch"],summary,.t-pressable){-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+
+/* 原图缺失（相册里已删除 / 换机导入）时的占位 */
+img.miss{visibility:hidden}
+.missing::after{content:"原图已不在相册";position:absolute;inset:0;display:grid;place-items:center;z-index:0;
+  font-size:11px;color:var(--muted);background:linear-gradient(135deg,#e8efec,#f4eee4);border-radius:inherit;pointer-events:none}
+.lightbox.missing::after{background:none;color:rgba(255,255,255,.55);font-size:13px;z-index:2}
+.photo-item.missing{min-height:150px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div>
+      <div class="eyebrow">TRAVEL GALLERY</div>
+      <h1 id="pageTitle">旅行画廊</h1>
+      <p class="sub" id="pageSub">把每一趟远行，收进一本相册</p>
+    </div>
+    <button class="btn-primary" id="newTripBtn" aria-label="新建旅行">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>新建旅行</span>
+    </button>
+  </header>
+
+  <section class="view active" id="view-home"></section>
+  <section class="view from-right" id="view-detail"></section>
+  <section class="view" id="view-backup"></section>
+</div>
+
+<nav class="bottom-nav" aria-label="主导航">
+  <button class="nav-btn active" data-view="home">
+    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5L5 20"/></svg>画廊
+  </button>
+  <button class="nav-btn" data-view="backup">
+    <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>备份
+  </button>
+</nav>
+
+<div class="sheet-mask" id="sheetMask" role="dialog" aria-modal="true">
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<div class="cg-expand" id="cgExpand" role="dialog" aria-modal="true" aria-label="展开的照片">
+  <button class="cg-close" id="cgClose" aria-label="收起"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <img id="cgExpandImg" alt="展开的照片">
+</div>
+
+<div class="lb" aria-hidden="true" inert hidden>
+  <div class="t-opentilt-stage" role="dialog" aria-modal="true" aria-label="Photo">
+    <button type="button" class="t-opentilt-card" id="opentilt-card" aria-expanded="false" aria-label="Close photo">
+      <img class="t-opentilt-img" alt="" width="192" height="240">
+      <canvas class="t-opentilt-canvas" aria-hidden="true"></canvas>
+    </button>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+  <div class="lb-bar"><span id="lbCount"></span><button class="lb-close" id="lbClose" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <button class="lb-nav left" id="lbPrev" aria-label="上一张"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+  <img class="lb-img" id="lbImg" alt="旅行照片">
+  <button class="lb-nav right" id="lbNext" aria-label="下一张"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  <div class="lb-foot"><button id="lbCover">设为封面</button><button class="danger" id="lbDelete">删除这张</button></div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="filePicker" accept="image/*" style="display:none">
+<input type="file" id="jsonPicker" accept="application/json,text/plain" style="display:none">
+
+<script>
+(function(){
+  'use strict';
+  var KEY='gallery.v1';
+  var state={trips:[],view:'home',tripId:null,lbIndex:0,mode:'depth',dcPos:0,cgScroll:0,cgOpen:false,fanFront:0};
+  var pendingFileTarget=null;
+  var NATIVE_PICK=!!(window.YuejiBridge&&typeof window.YuejiBridge.pickPhotos==='function');
+
+  /* 照片地址：新照片只存相册 MediaStore id，由原生 /photo 路由实时提供；
+     旧数据（data 为 base64）继续原样显示，互不影响。 */
+  function photoSrc(p,size){
+    if(!p)return '';
+    if(p.data)return p.data;
+    if(p.pid)return 'https://localhost/photo/'+p.pid+'?w='+(size||640);
+    return '';
+  }
+  document.addEventListener('error',function(e){
+    var el=e.target;
+    if(el&&el.tagName==='IMG'){el.classList.add('miss');if(el.parentNode)el.parentNode.classList.add('missing')}
+  },true);
+
+  var ICON={
+    camera:'<svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h2l1.4-2h7.2L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+    plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+    back:'<svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>',
+    edit:'<svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+    trash:'<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/></svg>',
+    image:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5L5 20"/></svg>'
+  };
+
+  function $(s){return document.querySelector(s)}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+
+  function toast(msg){
+    var t=$('#toast');t.textContent=msg;t.classList.add('show');
+    clearTimeout(t._timer);t._timer=setTimeout(function(){t.classList.remove('show')},2600);
+  }
+
+  function load(){
+    try{
+      var raw=localStorage.getItem(KEY);
+      if(raw){var d=JSON.parse(raw);if(d&&Array.isArray(d.trips))state.trips=d.trips}
+    }catch(e){console.warn('load failed',e)}
+  }
+  function save(){
+    try{
+      localStorage.setItem(KEY,JSON.stringify({v:1,trips:state.trips}));
+      return true;
+    }catch(e){
+      toast('本机存储空间不足，请先到「备份」导出后清理旧照片');
+      return false;
+    }
+  }
+  function currentTrip(){
+    for(var i=0;i<state.trips.length;i++)if(state.trips[i].id===state.tripId)return state.trips[i];
+    return null;
+  }
+  function byteSize(){
+    try{return new Blob([JSON.stringify({v:1,trips:state.trips})]).size}catch(e){return 0}
+  }
+  function fmtSize(n){
+    if(n<1024)return n+' B';
+    if(n<1048576)return (n/1024).toFixed(0)+' KB';
+    return (n/1048576).toFixed(2)+' MB';
+  }
+
+  /* ---------- 视图切换 ---------- */
+  function setView(v,tripId){
+    fanReset();
+    state.cgOpen=false;$('#cgExpand').classList.remove('on');
+    state.view=v;
+    if(tripId!==undefined)state.tripId=tripId;
+    ['home','detail','backup'].forEach(function(k){
+      $('#view-'+k).classList.toggle('active',k===v);
+    });
+    document.querySelectorAll('.nav-btn').forEach(function(b){
+      b.classList.toggle('active',b.dataset.view===(v==='detail'?'home':v));
+    });
+    if(v==='home'){
+      $('#pageTitle').textContent='旅行画廊';
+      $('#pageSub').textContent='把每一趟远行，收进一本相册';
+      $('#newTripBtn').style.display='';
+      renderHome();
+    }else if(v==='detail'){
+      var t=currentTrip();
+      $('#pageTitle').textContent=t?t.title:'旅行';
+      $('#pageSub').textContent=t?((t.place||'未填地点')+' · '+t.photos.length+' 张照片'):'';
+      $('#newTripBtn').style.display='none';
+      renderDetail();
+    }else{
+      $('#pageTitle').textContent='备份与数据';
+      $('#pageSub').textContent='照片引用手机相册原图，不额外占用空间';
+      $('#newTripBtn').style.display='none';
+      renderBackup();
+    }
+    window.scrollTo({top:0,behavior:'instant'});
+  }
+
+  /* ---------- 首页 ---------- */
+  function renderHome(){
+    var el=$('#view-home');
+    if(!state.trips.length){
+      el.innerHTML='<div class="empty"><div class="empty-art">'+ICON.image+'</div>'+
+        '<h3>还没有旅行相册</h3><p>先建一次旅行，再慢慢把照片放进去</p>'+
+        '<button class="btn-primary" id="emptyCreate">'+ICON.plus+' 创建第一次旅行</button></div>';
+      $('#emptyCreate').onclick=openNewTrip;
+      return;
+    }
+    var html='<div class="section-head"><h2>我的旅行</h2><span>共 '+state.trips.length+' 次</span></div><div class="trip-grid">';
+    state.trips.forEach(function(t,i){
+      var cover=t.photos[t.coverIdx||0];
+      html+='<button class="trip-card" data-id="'+esc(t.id)+'" style="animation-delay:'+Math.min(i*45,320)+'ms">'+
+        '<div class="cover">'+
+        (cover?'<img src="'+photoSrc(cover,400)+'" alt="">':'<div class="cover-empty">'+ICON.image+'</div>')+
+        '<span class="cover-badge">'+t.photos.length+' 张</span></div>'+
+        '<div class="trip-meta"><div class="trip-title">'+esc(t.title)+'</div>'+
+        '<div class="trip-sub">'+esc([t.date,t.place].filter(Boolean).join(' · ')||'点击添加照片')+'</div></div></button>';
+    });
+    html+='</div>';
+    el.innerHTML=html;
+    el.querySelectorAll('.trip-card').forEach(function(b){
+      b.onclick=function(){setView('detail',b.dataset.id)};
+    });
+  }
+
+  /* ---------- 旅行详情 ---------- */
+  function renderDetail(){
+    var t=currentTrip();var el=$('#view-detail');
+    if(!t){setView('home');return}
+    var cover=t.photos[t.coverIdx||0];
+    var html='<div class="detail-bar"><button class="back-btn" id="backHome">'+ICON.back+' 画廊</button>'+
+      '<div class="detail-actions"><button class="icon-btn" id="editTrip" aria-label="编辑旅行">'+ICON.edit+'</button>'+
+      '<button class="icon-btn btn-danger" id="delTrip" aria-label="删除旅行">'+ICON.trash+'</button></div></div>';
+    html+='<div class="hero">'+
+      (cover?'<img src="'+photoSrc(cover,720)+'" alt="">':'<div class="hero-empty">'+ICON.image+'</div>')+
+      '<div class="hero-txt"><h2>'+esc(t.title)+'</h2><p>'+esc([t.date,t.place].filter(Boolean).join(' · ')||'一次新的旅行')+'</p></div></div>';
+    html+='<div class="add-strip"><div class="mode-tabs" role="tablist" aria-label="展示方式">'+
+      '<button class="mode-tab'+(state.mode==='depth'?' active':'')+'" data-mode="depth" role="tab">叠卡</button>'+
+      '<button class="mode-tab'+(state.mode==='circular'?' active':'')+'" data-mode="circular" role="tab">弧形</button>'+
+      '<button class="mode-tab'+(state.mode==='fan'?' active':'')+'" data-mode="fan" role="tab">扇形</button>'+
+      '<button class="mode-tab'+(state.mode==='grid'?' active':'')+'" data-mode="grid" role="tab">网格</button></div>'+
+      '<button class="btn-primary" id="addPhotos">'+ICON.plus+' 添加照片</button></div>';
+    html+='<div id="galleryStage"></div>';
+    el.innerHTML=html;
+    $('#backHome').onclick=function(){setView('home')};
+    $('#editTrip').onclick=function(){openTripSheet(t)};
+    $('#delTrip').onclick=function(){confirmSheet('删除这次旅行？','「'+esc(t.title)+'」的 '+t.photos.length+' 张照片会从画廊移除；手机相册里的原图不受影响。',function(){
+      state.trips=state.trips.filter(function(x){return x.id!==t.id});save();setView('home');toast('已删除旅行');
+    })};
+    $('#addPhotos').onclick=pickImages;
+    el.querySelectorAll('.mode-tab').forEach(function(b){
+      b.onclick=function(){state.mode=b.dataset.mode;state.cgOpen=false;state.cgScroll=0;renderDetail()};
+    });
+    renderStage();
+  }
+
+  /* ---------- 展示引擎：叠卡 / 弧形 / 网格 ---------- */
+  function renderStage(){
+    var t=currentTrip(),stage=$('#galleryStage');if(!t||!stage)return;
+    var n=t.photos.length;
+    if(!n){
+      stage.innerHTML='<div class="empty"><div class="empty-art">'+ICON.camera+'</div><h3>把旅途装进来</h3>'+
+        '<p>点上方「添加照片」，从手机相册挑几张吧</p><button class="btn-primary" id="addPhotos2">'+ICON.plus+' 添加照片</button></div>';
+      $('#addPhotos2').onclick=pickImages;
+      return;
+    }
+    if(state.mode==='grid'){
+      var g='<div class="photo-flow">';
+      t.photos.forEach(function(p,i){
+        var isCover=(t.coverIdx||0)===i;
+        g+='<button class="photo-item'+(isCover?' cover':'')+'" data-i="'+i+'" style="animation-delay:'+Math.min(i*30,280)+'ms">'+
+          '<img src="'+photoSrc(p,400)+'" alt="照片 '+(i+1)+'" loading="lazy"><span class="idx">'+(i+1)+'</span></button>';
+      });
+      stage.innerHTML=g+'</div>';
+      stage.querySelectorAll('.photo-item').forEach(function(b){
+        b.onclick=function(){openLightbox(parseInt(b.dataset.i,10))};
+      });
+      return;
+    }
+    if(state.mode==='fan')renderFan(t,stage);
+    else if(state.mode==='circular')renderCircular(t,stage);
+    else renderDepth(t,stage);
+  }
+
+  /* Depth Carousel：CSS 3D 透视纵深叠卡（复刻 React Bits DepthCarousel） */
+  function renderDepth(t,stage){
+    var n=t.photos.length;
+    state.dcPos=((state.dcPos%n)+n)%n;
+    var sc=Math.min(1,Math.max(.52,(stage.clientWidth-24)/430));
+    var cardW=260*sc,cardH=340*sc,depth=190*sc,spread=68*sc,tilt=20;
+    var html='<div class="dc" id="dc"><div class="dc-stage">';
+    t.photos.forEach(function(p,i){
+      html+='<div class="dc-card" data-i="'+i+'" style="width:'+cardW+'px;height:'+cardH+'px">'+
+        '<img src="'+photoSrc(p,640)+'" alt="照片 '+(i+1)+'"><span class="dc-tint"></span></div>';
+    });
+    html+='</div><button class="dc-arrow left" id="dcPrev" aria-label="上一张"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>'+
+      '<button class="dc-arrow right" id="dcNext" aria-label="下一张"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>'+
+      '<div class="dc-hint">左右滑动翻阅 · 点最前面的照片看大图</div><div class="dc-dots" id="dcDots"></div></div>';
+    stage.innerHTML=html;
+    var root=$('#dc'),cards=Array.prototype.slice.call(root.querySelectorAll('.dc-card'));
+    var dots='';for(var k=0;k<n;k++)dots+='<button class="dc-dot" data-i="'+k+'" aria-label="第 '+(k+1)+' 张"></button>';
+    $('#dcDots').innerHTML=dots;
+    var dotEls=Array.prototype.slice.call($('#dcDots').children);
+
+    function layout(pos){
+      root.scrollLeft=0;root.scrollTop=0;
+      for(var i=0;i<n;i++){
+        var d=i-pos;d=((d%n)+n)%n;if(d>n/2)d-=n;
+        var back=Math.max(0,d),az=Math.abs(d),shown=az<=3.6;
+        var tx=spread*d*sc,tz=-depth*d*sc,ry=tilt*Math.min(Math.max(d,0),1);
+        var op=d<0?Math.max(0,1+d):1;if(!shown)op=0;
+        var br=Math.max(.15,1-back*.2),bl=Math.min(6,(back/3.6)*6);
+        var c=cards[i];
+        c.style.transform='translate(-50%,-50%) translateX('+tx.toFixed(1)+'px) translateZ('+tz.toFixed(1)+'px) rotateY('+ry.toFixed(2)+'deg)';
+        c.style.opacity=op.toFixed(3);
+        c.style.filter='brightness('+br.toFixed(3)+') blur('+bl.toFixed(2)+'px)';
+        c.style.zIndex=String(Math.round(2000-d*20));
+        c.style.pointerEvents=(shown&&op>.05)?'auto':'none';
+        c.querySelector('.dc-tint').style.opacity=Math.min(.86,Math.max(0,back*.25)).toFixed(3);
+      }
+      var active=((Math.round(pos)%n)+n)%n;
+      dotEls.forEach(function(el,i){el.classList.toggle('on',i===active)});
+    }
+    function go(pos){state.dcPos=pos;layout(pos)}
+    function goIndex(idx){
+      var cur=Math.round(state.dcPos),delta=((idx-cur)%n+n)%n;
+      if(delta>n/2)delta-=n;go(cur+delta);
+    }
+    $('#dcPrev').onclick=function(){go(Math.round(state.dcPos)-1)};
+    $('#dcNext').onclick=function(){go(Math.round(state.dcPos)+1)};
+    dotEls.forEach(function(el,i){el.onclick=function(){goIndex(i)}});
+    cards.forEach(function(c,i){
+      c.onclick=function(){
+        if(root._dragged)return;
+        var active=((Math.round(state.dcPos)%n)+n)%n;
+        if(i===active)openLightbox(i);else goIndex(i);
+      };
+    });
+
+    var drag=null,stepPx=Math.max(cardW*.6,40);
+    root.addEventListener('pointerdown',function(e){
+      if(e.target.closest('.dc-arrow,.dc-dot'))return;
+      drag={x:e.clientX,start:state.dcPos,lastX:e.clientX,lastT:performance.now(),v:0,moved:false,id:e.pointerId};
+    });
+    root.addEventListener('pointermove',function(e){
+      if(!drag||drag.id!==e.pointerId)return;
+      var dx=e.clientX-drag.x;
+      if(!drag.moved&&Math.abs(dx)>5){
+        drag.moved=true;root._dragged=true;root.classList.add('dragging');
+        root.setPointerCapture?.(e.pointerId);
+      }
+      if(!drag.moved)return;
+      var now=performance.now(),dt=Math.max(now-drag.lastT,1);
+      drag.v=(e.clientX-drag.lastX)/dt;drag.lastX=e.clientX;drag.lastT=now;
+      state.dcPos=drag.start-dx/stepPx;layout(state.dcPos);
+    });
+    function endDrag(e){
+      if(!drag||drag.id!==e.pointerId)return;
+      var d=drag;drag=null;root.classList.remove('dragging');
+      if(!d.moved)return;
+      setTimeout(function(){root._dragged=false},60);
+      go(Math.round(state.dcPos-(d.v*180)/stepPx));
+    }
+    root.addEventListener('pointerup',endDrag);
+    root.addEventListener('pointercancel',endDrag);
+    root.addEventListener('wheel',function(e){
+      if(n<2)return;e.preventDefault();
+      var raw=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
+      state.dcPos+=Math.max(-.6,Math.min(.6,raw/(cardW*.9)));layout(state.dcPos);
+      clearTimeout(root._wt);root._wt=setTimeout(function(){go(Math.round(state.dcPos))},130);
+    },{passive:false});
+    root.addEventListener('keydown',function(e){
+      if(e.key==='ArrowLeft'){e.preventDefault();go(Math.round(state.dcPos)-1)}
+      if(e.key==='ArrowRight'){e.preventDefault();go(Math.round(state.dcPos)+1)}
+    });
+    layout(state.dcPos);
+  }
+
+  /* Circular Gallery：弧形长廊 + 边缘渐隐 + 点击展开（复刻 React Bits CircularGallery） */
+  function renderCircular(t,stage){
+    var n=t.photos.length,w=stage.clientWidth||360,h=330;
+    var cardW=Math.min(168,w*.44),cardH=cardW*1.28;
+    var gap=.26,spacing=cardW*(1+gap),bend=3;
+    var html='<div class="cg'+(state.cgOpen?' open':'')+'" id="cg" tabindex="0">';
+    t.photos.forEach(function(p,i){
+      html+='<div class="cg-card" data-i="'+i+'"><img src="'+photoSrc(p,400)+'" alt="照片 '+(i+1)+'"></div>';
+    });
+    html+='<div class="cg-hint">拖拽或滚轮滑动 · 点卡片展开大图</div></div>';
+    stage.innerHTML=html;
+    var root=$('#cg'),cards=Array.prototype.slice.call(root.querySelectorAll('.cg-card'));
+    function arcOf(x){
+      var half=Math.max(w,h*1.9)/2,depth=(bend*h)/16.57;
+      var radius=(half*half+depth*depth)/(2*depth);
+      var reach=Math.min(Math.abs(x),half,radius*.999);
+      return {y:-(radius-Math.sqrt(radius*radius-reach*reach)),angle:-Math.sign(x)*Math.asin(reach/radius)};
+    }
+    function layout(){
+      root.scrollLeft=0;root.scrollTop=0;
+      var scroll=state.cgScroll;
+      cards.forEach(function(c,i){
+        var x=i*spacing-scroll,arc=arcOf(x);
+        var fade=Math.max(0,1-Math.abs(x)/(w*.72));
+        var scale=1-Math.min(Math.abs(x)/w,.5)*.18;
+        c.style.width=cardW+'px';c.style.height=cardH+'px';
+        c.style.transform='translate(-50%,-50%) translateX('+x.toFixed(1)+'px) translateY('+arc.y.toFixed(1)+'px) rotate('+arc.angle.toFixed(3)+'rad) scale('+scale.toFixed(3)+')';
+        c.style.opacity=fade.toFixed(3);
+        c.style.filter='none';
+      });
+      root.classList.toggle('open',state.cgOpen);
+    }
+    function closeExpand(){state.cgOpen=false;$('#cgExpand').classList.remove('on');layout()}
+    $('#cgClose').onclick=closeExpand;
+    $('#cgExpand').onclick=closeExpand;
+    $('#cgExpandImg').onclick=function(e){
+      e.stopPropagation();
+      var i=Math.round(state.cgScroll/spacing);
+      closeExpand();openLightbox(i);
+    };
+    cards.forEach(function(c,i){
+      c.onclick=function(){
+        if(root._dragged)return;
+        state.cgScroll=i*spacing;
+        state.cgOpen=true;
+        $('#cgExpandImg').classList.remove('miss');$('#cgExpand').classList.remove('missing');
+        $('#cgExpandImg').src=photoSrc(t.photos[i],1280);
+        $('#cgExpand').classList.add('on');
+        layout();
+      };
+    });
+    var drag=null;
+    root.addEventListener('pointerdown',function(e){
+      if(e.target.closest('.cg-close,.cg-expand'))return;
+      if(state.cgOpen){state.cgOpen=false;layout()}
+      drag={x:e.clientX,start:state.cgScroll,moved:false,id:e.pointerId};
+    });
+    root.addEventListener('pointermove',function(e){
+      if(!drag||drag.id!==e.pointerId)return;
+      var dx=e.clientX-drag.x;
+      if(!drag.moved&&Math.abs(dx)>5){drag.moved=true;root._dragged=true;root.classList.add('dragging');root.setPointerCapture?.(e.pointerId)}
+      if(!drag.moved)return;
+      state.cgScroll=drag.start-dx*1.25;layout();
+    });
+    function endDrag(e){
+      if(!drag||drag.id!==e.pointerId)return;
+      var d=drag;drag=null;root.classList.remove('dragging');
+      if(!d.moved)return;
+      setTimeout(function(){root._dragged=false},60);
+      state.cgScroll=Math.round(state.cgScroll/spacing)*spacing;layout();
+    }
+    root.addEventListener('pointerup',endDrag);
+    root.addEventListener('pointercancel',endDrag);
+    root.addEventListener('wheel',function(e){
+      if(n<2)return;e.preventDefault();
+      if(state.cgOpen){state.cgOpen=false;layout()}
+      var raw=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
+      state.cgScroll+=raw*.85;layout();
+      clearTimeout(root._wt);root._wt=setTimeout(function(){
+        state.cgScroll=Math.round(state.cgScroll/spacing)*spacing;layout();
+      },130);
+    },{passive:false});
+    root.addEventListener('keydown',function(e){
+      if(e.key==='ArrowLeft'){e.preventDefault();state.cgScroll=Math.round(state.cgScroll/spacing-1)*spacing;layout()}
+      if(e.key==='ArrowRight'){e.preventDefault();state.cgScroll=Math.round(state.cgScroll/spacing+1)*spacing;layout()}
+      if(e.key==='Escape'&&state.cgOpen){state.cgOpen=false;layout()}
+    });
+    layout();
+  }
+
+  /* ---------- 扇形：Tilt photo gallery（transitions.dev Community） ---------- */
+  var fanCleanup=null;
+  function fanReset(){if(fanCleanup){fanCleanup();fanCleanup=null}}
+
+  function renderFan(t,stage){
+    fanReset();
+    var root=document.documentElement;
+    function readNum(name,fallback){
+      var raw=getComputedStyle(root).getPropertyValue(name).trim();
+      if(!raw)return fallback;
+      if(raw.slice(-2)==='ms')return parseFloat(raw);
+      if(raw.slice(-1)==='s')return parseFloat(raw)*1000;
+      var v=parseFloat(raw);return isNaN(v)?fallback:v;
+    }
+    function readStr(name){return getComputedStyle(root).getPropertyValue(name).trim()}
+
+    var lb=document.querySelector('.lb');
+    var tilt=document.getElementById('opentilt-card');
+    var n=t.photos.length;
+    var front=((state.fanFront%n)+n)%n;
+    var CHEV_L='<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.46967 6.46967C4.76256 6.17678 5.23744 6.17678 5.53033 6.46967L8 8.93934L10.4697 6.46967C10.7626 6.17678 11.2374 6.17678 11.5303 6.46967C11.8232 6.76256 11.8232 7.23744 11.5303 7.53033L8.53033 10.5303C8.23744 10.8232 7.76256 10.8232 7.46967 10.5303L4.46967 7.53033C4.17678 7.23744 4.17678 6.76256 4.46967 6.46967Z" transform="rotate(90 8 8)" style="fill:currentColor;stroke:none"/></svg>';
+    var CHEV_R='<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.46967 6.46967C4.76256 6.17678 5.23744 6.17678 5.53033 6.46967L8 8.93934L10.4697 6.46967C10.7626 6.17678 11.2374 6.17678 11.5303 6.46967C11.8232 6.76256 11.8232 7.23744 11.5303 7.53033L8.53033 10.5303C8.23744 10.8232 7.76256 10.8232 7.46967 10.5303L4.46967 7.53033C4.17678 7.23744 4.17678 6.76256 4.46967 6.46967Z" transform="rotate(-90 8 8)" style="fill:currentColor;stroke:none"/></svg>';
+    var html='<section class="gallery" aria-label="旅行照片">'+
+      '<header class="g-head"><h2 class="g-title">旅行相册</h2><p class="g-meta">'+n+' 张照片</p></header>'+
+      '<div class="g-viewport">'+
+      '<button type="button" class="g-nav g-prev" aria-label="上一张">'+CHEV_L+'</button>'+
+      '<div class="g-stack" aria-label="Card stack">';
+    t.photos.forEach(function(p,i){
+      html+='<button type="button" class="g-card" data-index="'+i+'" data-title="照片 '+(i+1)+'" aria-label="打开 照片 '+(i+1)+'">'+
+        '<img src="'+photoSrc(p,640)+'" alt="" width="128" height="160"></button>';
+    });
+    html+='</div><button type="button" class="g-nav g-next" aria-label="下一张">'+CHEV_R+'</button></div>'+
+      '<div class="g-hint">悬停展开 · 点最前面的照片倾斜放大</div></section>';
+    stage.innerHTML=html;
+
+    var stack=stage.querySelector('.g-stack');
+    var cards=[].slice.call(stack.querySelectorAll('.g-card'));
+    var prev=stage.querySelector('.g-prev');
+    var next=stage.querySelector('.g-next');
+    var openCard=null,closeTimer=null,pointerInside=false;
+    var canHover=window.matchMedia('(hover: hover)').matches;
+
+    var SLOTS={
+      '0': { cx: 28, cy: 18, rot: 0, dx: 0, dy: 10, drot: 3, z: 3 },
+      '-1': { cx: -6, cy: 14, rot: -6, dx: -8, dy: -4, drot: -4, z: 2 },
+      '1': { cx: 62, cy: 14, rot: 6, dx: 8, dy: -4, drot: 4, z: 2 },
+      'l': { cx: -40, cy: 14, rot: -10, dx: 0, dy: 0, drot: 0, z: 0 },
+      'r': { cx: 96, cy: 14, rot: 10, dx: 0, dy: 0, drot: 0, z: 0 }
+    };
+
+    function layout(){
+      cards.forEach(function(card,i){
+        /* 相对 front 的环形偏移，范围 [-floor(n/2), ceil(n/2)-1]；
+           旧写法在只有 2 张照片时会得到 -2/-1，导致没有一张是 .is-front */
+        var k=((i-front)%n+n)%n;
+        if(k>n/2)k-=n;
+        var out=Math.abs(k)>1;
+        var s=SLOTS[out?(k<0?'l':'r'):String(k)];
+        if(card._d!==undefined&&Math.abs(k-card._d)>2){
+          card.style.transition='none';
+          void card.offsetWidth;
+          card.style.transition='';
+        }
+        card._d=k;
+        card.style.setProperty('--cx',s.cx+'px');
+        card.style.setProperty('--cy',s.cy+'px');
+        card.style.setProperty('--rot',s.rot+'deg');
+        card.style.setProperty('--dx',s.dx+'px');
+        card.style.setProperty('--dy',s.dy+'px');
+        card.style.setProperty('--drot',s.drot+'deg');
+        card.style.setProperty('--z',out?0:s.z);
+        card.classList.toggle('is-front',k===0);
+        card.classList.toggle('is-out',out);
+        card.tabIndex=k===0?0:-1;
+        if(k===0)card.removeAttribute('aria-hidden');
+        else card.setAttribute('aria-hidden','true');
+      });
+      state.fanFront=front;
+    }
+
+    stack.addEventListener('pointerenter',function(e){
+      if(e.pointerType!=='mouse')return;
+      pointerInside=true;
+      if(!openCard)stack.classList.add('is-fanned');
+    });
+    stack.addEventListener('pointerleave',function(e){
+      if(e.pointerType!=='mouse')return;
+      pointerInside=false;
+      if(!openCard)stack.classList.remove('is-fanned');
+    });
+
+    function go(step){
+      var hadFocus=cards.indexOf(document.activeElement)!==-1;
+      front=(front+step+n)%n;
+      layout();
+      if(hadFocus)cards[front].focus({preventScroll:true});
+    }
+    prev.addEventListener('click',function(){go(-1)});
+    next.addEventListener('click',function(){go(1)});
+
+    /* ---------- Image open tilt (library recipe) ---------- */
+    var card=tilt;
+    var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var img=card.querySelector('.t-opentilt-img');
+    var canvas=card.querySelector('.t-opentilt-canvas');
+    var cctx=canvas?canvas.getContext('2d'):null;
+    var bendRaf=null;
+
+    var dpr=Math.min(window.devicePixelRatio||1,2);
+    var NZ=64;
+    var nzR=new Float32Array(NZ*NZ),nzG=new Float32Array(NZ*NZ);
+    (function seed(){
+      var s=11;
+      for(var i=0;i<NZ*NZ;i++){
+        s=(s*1664525+1013904223)>>>0;nzR[i]=s/2147483648-1;
+        s=(s*1664525+1013904223)>>>0;nzG[i]=s/2147483648-1;
+      }
+    })();
+    function grid(g,x,y){
+      var xi=Math.floor(x),yi=Math.floor(y);
+      var fx=x-xi,fy=y-yi;
+      fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy);
+      var x0=((xi%NZ)+NZ)%NZ,x1=(x0+1)%NZ;
+      var y0=((yi%NZ)+NZ)%NZ,y1=(y0+1)%NZ;
+      var top=g[y0*NZ+x0]+(g[y0*NZ+x1]-g[y0*NZ+x0])*fx;
+      var bot=g[y1*NZ+x0]+(g[y1*NZ+x1]-g[y1*NZ+x0])*fx;
+      return top+(bot-top)*fy;
+    }
+    function noise(g,px,py){
+      return (grid(g,px/110,py/70)+0.5*grid(g,px/55+37.7,py/35+11.3))/1.5;
+    }
+
+    var LAT=8;
+    var snapData=null,outData=null;
+    var latFX=null,latFY=null,latW=0,latH=0;
+    var pad=0,padDev=0,sw=0,sh=0;
+
+    function prepareBend(strength){
+      var cw=card.offsetWidth,ch=card.offsetHeight;
+      sw=Math.max(2,Math.round(cw*dpr));sh=Math.max(2,Math.round(ch*dpr));
+      pad=Math.ceil(Math.abs(strength)*0.32)+4;
+      padDev=Math.round(pad*dpr);
+      canvas.style.left=-pad+'px';canvas.style.top=-pad+'px';
+      canvas.style.width=(cw+pad*2)+'px';canvas.style.height=(ch+pad*2)+'px';
+      canvas.width=sw+padDev*2;canvas.height=sh+padDev*2;
+      outData=cctx.createImageData(canvas.width,canvas.height);
+      var sc=document.createElement('canvas');sc.width=sw;sc.height=sh;
+      var scx=sc.getContext('2d');
+      if(img&&img.naturalWidth){
+        var k=Math.max(sw/img.naturalWidth,sh/img.naturalHeight);
+        var dw=img.naturalWidth*k,dh=img.naturalHeight*k;
+        scx.drawImage(img,(sw-dw)/2,(sh-dh)/2,dw,dh);
+      }
+      snapData=scx.getImageData(0,0,sw,sh).data;
+      latW=Math.ceil(canvas.width/LAT)+2;latH=Math.ceil(canvas.height/LAT)+2;
+      latFX=new Float32Array(latW*latH);latFY=new Float32Array(latW*latH);
+      for(var ly=0;ly<latH;ly++){
+        var py=(ly*LAT-padDev)/dpr;
+        for(var lx=0;lx<latW;lx++){
+          var px=(lx*LAT-padDev)/dpr;
+          var q=(2*px-cw)/(1.4*cw);
+          var li=ly*latW+lx;
+          latFX[li]=0.0016+0.09*noise(nzR,px,py);
+          latFY[li]=0.4116*(1-q*q)-0.41+0.09*noise(nzG,px,py);
+        }
+      }
+    }
+
+    function renderBend(s,rCss){
+      var rr=rCss*dpr,W=canvas.width,H=canvas.height;
+      var src=snapData,dst=outData.data;
+      var sDev=s*dpr,invLat=1/LAT,di=0;
+      for(var y=0;y<H;y++){
+        var gy=y*invLat,gy0=gy|0,fyL=gy-gy0;
+        var row0=gy0*latW,row1=row0+latW;
+        for(var x=0;x<W;x++,di+=4){
+          var gx=x*invLat,gx0=gx|0,fxL=gx-gx0;
+          var a=row0+gx0,b=row1+gx0;
+          var Fx=(latFX[a]+(latFX[a+1]-latFX[a])*fxL)*(1-fyL)+
+                 (latFX[b]+(latFX[b+1]-latFX[b])*fxL)*fyL;
+          var Fy=(latFY[a]+(latFY[a+1]-latFY[a])*fxL)*(1-fyL)+
+                 (latFY[b]+(latFY[b+1]-latFY[b])*fxL)*fyL;
+          var sxf=x-padDev+sDev*Fx,syf=y-padDev+sDev*Fy;
+          var dx1=Math.min(sxf,sw-sxf),dy1=Math.min(syf,sh-syf);
+          var d;
+          if(dx1<rr&&dy1<rr){var ax=rr-dx1,ay=rr-dy1;d=rr-Math.sqrt(ax*ax+ay*ay)}
+          else d=Math.min(dx1,dy1);
+          if(d<=0){dst[di+3]=0;continue}
+          var sx0=Math.floor(sxf),sy0=Math.floor(syf);
+          if(sx0<0)sx0=0;else if(sx0>sw-2)sx0=sw-2;
+          if(sy0<0)sy0=0;else if(sy0>sh-2)sy0=sh-2;
+          var u=Math.min(Math.max(sxf-sx0,0),1);
+          var v=Math.min(Math.max(syf-sy0,0),1);
+          var w00=(1-u)*(1-v),w10=u*(1-v),w01=(1-u)*v,w11=u*v;
+          var i00=(sy0*sw+sx0)*4,i10=i00+4,i01=i00+sw*4,i11=i01+4;
+          dst[di]=src[i00]*w00+src[i10]*w10+src[i01]*w01+src[i11]*w11;
+          dst[di+1]=src[i00+1]*w00+src[i10+1]*w10+src[i01+1]*w01+src[i11+1]*w11;
+          dst[di+2]=src[i00+2]*w00+src[i10+2]*w10+src[i01+2]*w01+src[i11+2]*w11;
+          dst[di+3]=d>=1?255:255*d;
+        }
+      }
+      cctx.putImageData(outData,0,0);
+    }
+
+    function makeBendEase(raw){
+      var kw={
+        'linear':[0,0,1,1],'ease':[0.25,0.1,0.25,1],'ease-in':[0.42,0,1,1],
+        'ease-out':[0,0,0.58,1],'ease-in-out':[0.42,0,0.58,1]
+      };
+      var c=kw[(raw||'').trim()];
+      if(!c){
+        var m=(raw||'').match(/cubic-bezier\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)/);
+        if(m)c=[+m[1],+m[2],+m[3],+m[4]];
+      }
+      if(!c)c=kw['ease'];
+      var x1=c[0],y1=c[1],x2=c[2],y2=c[3];
+      var cx=3*x1,bx=3*(x2-x1)-cx,ax=1-cx-bx;
+      var cy=3*y1,by=3*(y2-y1)-cy,ay=1-cy-by;
+      function sx(v){return ((ax*v+bx)*v+cx)*v}
+      function dxf(v){return (3*ax*v+2*bx)*v+cx}
+      function sy(v){return ((ay*v+by)*v+cy)*v}
+      return function(x){
+        if(x<=0)return 0;if(x>=1)return 1;
+        var v=x;
+        for(var i=0;i<6;i++){
+          var e=sx(v)-x;if(Math.abs(e)<1e-4)break;
+          var d=dxf(v);if(Math.abs(d)<1e-6)break;
+          v-=e/d;
+        }
+        return sy(v);
+      };
+    }
+
+    function runBend(sign,flightMs){
+      if(!canvas||!cctx||reduced)return;
+      var strength=readNum('--opentilt-bend',0);
+      if(!strength)return;
+      var explicit=readNum('--opentilt-bend-dur',0);
+      var durMs=explicit>0?explicit:flightMs;
+      if(durMs<=0)return;
+      var ease=makeBendEase(readStr('--opentilt-bend-ease'));
+      var rFrom=parseFloat(getComputedStyle(card).borderTopLeftRadius)||0;
+      var rTo=sign>0?16:24;
+      var flightEase=makeBendEase(readStr(sign>0?'--opentilt-open-ease':'--opentilt-close-ease'));
+      if(bendRaf)cancelAnimationFrame(bendRaf);
+      try{prepareBend(strength)}catch(err){return}
+      card.classList.add('is-bending');
+      var t0=performance.now();
+      (function tick(now){
+        var p=Math.min((now-t0)/durMs,1);
+        var e=Math.min(Math.max(ease(p),0),1);
+        var env=Math.sin(Math.PI*e);
+        var p2=Math.min((now-t0)/Math.max(flightMs,1),1);
+        try{renderBend(strength*sign*env,rFrom+(rTo-rFrom)*flightEase(p2))}catch(err){}
+        if(p<1)bendRaf=requestAnimationFrame(tick);
+        else{bendRaf=null;card.classList.remove('is-bending')}
+      })(t0);
+    }
+
+    function bendWhenReady(sign,flightMs,thumb){
+      if(!img.complete||!img.naturalWidth){
+        var h=function(){img.removeEventListener('load',h);if(openCard===thumb)runBend(sign,flightMs)};
+        img.addEventListener('load',h);
+      }else runBend(sign,flightMs);
+    }
+
+    card.addEventListener('animationend',function(e){
+      if(e.animationName==='t-opentilt-close')card.classList.remove('is-closing');
+    });
+
+    function openPhoto(thumb){
+      clearTimeout(closeTimer);
+      if(openCard&&openCard!==thumb)openCard.classList.remove('is-lifted');
+      var thumbImg=thumb.querySelector('img');
+      img.src=thumbImg.currentSrc||thumbImg.src;
+      img.alt=thumb.dataset.title||'照片';
+      stage.setAttribute('aria-label',thumb.dataset.title||'照片');
+      card.setAttribute('aria-label','关闭 '+(thumb.dataset.title||'照片'));
+
+      lb.hidden=false;
+      var c=thumb.getBoundingClientRect();
+      var l=lb.getBoundingClientRect();
+      var fx=(c.left+c.width/2)-(l.left+l.width/2);
+      var fy=(c.top+c.height/2)-(l.top+l.height/2);
+      var fs=thumb.offsetWidth/card.offsetWidth;
+
+      card.classList.add('is-prep');
+      card.classList.remove('is-closing','is-open');
+      card.style.setProperty('--from-x',fx+'px');
+      card.style.setProperty('--from-y',fy+'px');
+      card.style.setProperty('--opentilt-closed-scale',fs);
+      var tr=getComputedStyle(thumb).rotate;
+      card.style.setProperty('--from-rot',tr&&tr!=='none'?tr:'0deg');
+      void card.offsetWidth;
+      card.classList.remove('is-prep');
+
+      openCard=thumb;
+      stack.classList.add('is-held');
+      lb.removeAttribute('inert');
+      lb.setAttribute('aria-hidden','false');
+      lb.classList.add('is-open');
+      thumb.classList.add('is-lifted');
+      card.classList.add('is-open');
+      card.setAttribute('aria-expanded','true');
+      bendWhenReady(1,readNum('--opentilt-open-dur',620),thumb);
+      card.focus({preventScroll:true});
+    }
+
+    function closePhoto(){
+      if(!openCard||!card.classList.contains('is-open'))return;
+      var thumb=openCard;
+      var dur=readNum('--opentilt-close-dur',420);
+      /* Keep the fan in place so the thumbnail's final position and angle are stable.
+         Read the live rendered geometry + rotation, not a zeroed angle, so the card
+         lands exactly on the thumbnail with no jump after it arrives. */
+      var c2=thumb.getBoundingClientRect();
+      var l2=lb.getBoundingClientRect();
+      card.style.setProperty('--from-x',((c2.left+c2.width/2)-(l2.left+l2.width/2))+'px');
+      card.style.setProperty('--from-y',((c2.top+c2.height/2)-(l2.top+l2.height/2))+'px');
+      var tr=getComputedStyle(thumb).rotate;
+      card.style.setProperty('--from-rot',tr&&tr!=='none'?tr:'0deg');
+      card.classList.remove('is-open');
+      card.classList.add('is-closing');
+      card.setAttribute('aria-expanded','false');
+      lb.classList.remove('is-open');
+      runBend(-0.6,dur);
+      clearTimeout(closeTimer);
+      closeTimer=setTimeout(function(){
+        card.classList.remove('is-closing');
+        thumb.style.setProperty('transition','none');
+        thumb.classList.remove('is-lifted');
+        void thumb.offsetWidth;
+        thumb.style.removeProperty('transition');
+        lb.setAttribute('aria-hidden','true');
+        lb.setAttribute('inert','');
+        lb.hidden=true;
+        openCard=null;
+        stack.classList.remove('is-held');
+        if(!pointerInside&&canHover)stack.classList.remove('is-fanned');
+        if(thumb.classList.contains('is-front'))thumb.focus({preventScroll:true});
+      },dur);
+    }
+
+    cards.forEach(function(c){
+      c.addEventListener('click',function(){
+        if(!c.classList.contains('is-front')){
+          if(c.classList.contains('is-out'))return;
+          go(c._d);
+          return;
+        }
+        openPhoto(c);
+      });
+    });
+
+    card.addEventListener('click',closePhoto);
+    lb.addEventListener('click',function(e){if(e.target===lb)closePhoto()});
+    function onKey(e){
+      if(e.key==='Escape')closePhoto();
+      else if(!openCard&&stack.contains(document.activeElement)){
+        if(e.key==='ArrowRight')go(1);
+        else if(e.key==='ArrowLeft')go(-1);
+      }
+    }
+    document.addEventListener('keydown',onKey);
+
+    fanCleanup=function(){
+      clearTimeout(closeTimer);
+      if(bendRaf)cancelAnimationFrame(bendRaf);
+      document.removeEventListener('keydown',onKey);
+      card.classList.remove('is-open','is-closing','is-bending');
+      lb.classList.remove('is-open');
+      lb.setAttribute('aria-hidden','true');
+      lb.setAttribute('inert','');
+      lb.hidden=true;
+      openCard=null;
+    };
+    if(!canHover)stack.classList.add('is-fanned');
+    layout();
+  }
+
+  /* ---------- 备份页 ---------- */
+  function renderBackup(){
+    var used=byteSize(),pct=Math.min(100,used/(5*1048576)*100);
+    var photos=0,legacy=0;
+    state.trips.forEach(function(t){photos+=t.photos.length;t.photos.forEach(function(p){if(p.data)legacy++})});
+    $('#view-backup').innerHTML=
+      '<div class="panel"><h3>本机存储</h3><p>照片直接引用手机相册原图（不复制进 App），这里只保存旅行信息与照片索引，几乎不占空间。删除相册原图后，画廊里对应位置会显示「原图已不在相册」。</p>'+
+      '<div class="meter"><i style="width:'+pct.toFixed(1)+'%"></i></div>'+
+      '<div style="font-size:12px;color:var(--muted)">索引占用 '+fmtSize(used)+(legacy?'（其中 '+legacy+' 张旧版内嵌照片已占用空间）':'')+'</div>'+
+      '<div class="stat-row"><div class="stat"><b>'+state.trips.length+'</b><small>次旅行</small></div>'+
+      '<div class="stat"><b>'+photos+'</b><small>张照片</small></div>'+
+      '<div class="stat"><b>'+fmtSize(used)+'</b><small>占用空间</small></div></div>'+
+      '<div class="backup-actions"><button class="btn-primary" id="exportBtn">导出 JSON 备份</button>'+
+      '<button class="btn-ghost" id="importBtn">导入备份</button>'+
+      '<button class="btn-ghost btn-danger" id="clearBtn">清空全部</button></div>'+
+      '<p style="margin:12px 0 0;font-size:12px;color:var(--muted)">提示：备份保存的是旅行与照片索引，引用的是本机相册里的照片；换手机时照片索引不会自动对应。</p></div>'+
+      '<div class="panel"><h3>套壳做成 App</h3><p>本页是单文件 HTML，可直接放进已有的 WebView 壳打包成安卓 APK；App 内通过系统相册引用照片，不复制原图。</p></div>';
+    $('#exportBtn').onclick=function(){
+      var blob=new Blob([JSON.stringify({v:1,exportedAt:new Date().toISOString(),trips:state.trips},null,2)],{type:'application/json'});
+      var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+      a.download='旅行画廊备份-'+new Date().toISOString().slice(0,10)+'.json';
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(function(){URL.revokeObjectURL(a.href)},3000);
+      toast('已导出备份');
+    };
+    $('#importBtn').onclick=function(){pendingFileTarget='json';$('#jsonPicker').click()};
+    $('#clearBtn').onclick=function(){confirmSheet('清空全部相册？','所有旅行与照片都会从本机删除，建议先导出备份。',function(){
+      state.trips=[];save();setView('home');toast('已清空');
+    })};
+  }
+
+  /* ---------- 弹窗 ---------- */
+  function closeSheet(){$('#sheetMask').classList.remove('open')}
+  $('#sheetMask').addEventListener('click',function(e){if(e.target===this)closeSheet()});
+
+  function openTripSheet(t){
+    var isNew=!t;
+    $('#sheet').innerHTML='<h3>'+(isNew?'新建旅行':'编辑旅行')+'</h3>'+
+      '<div class="field"><label for="fTitle">旅行名称 *</label><input id="fTitle" maxlength="40" placeholder="例如：国庆 · 云南自驾" value="'+esc(t?t.title:'')+'"></div>'+
+      '<div class="field"><label for="fDate">出发日期</label><input id="fDate" type="date" value="'+esc(t?t.date:'')+'"></div>'+
+      '<div class="field"><label for="fPlace">地点 / 备注</label><input id="fPlace" maxlength="50" placeholder="例如：大理 · 丽江" value="'+esc(t?t.place:'')+'"></div>'+
+      '<div class="sheet-actions"><button class="btn-ghost" id="sCancel">取消</button>'+
+      '<button class="btn-primary" id="sOk">'+(isNew?'创建':'保存')+'</button></div>';
+    $('#sheetMask').classList.add('open');
+    setTimeout(function(){if(isNew)$('#fTitle').focus()},80);
+    $('#sCancel').onclick=closeSheet;
+    $('#sOk').onclick=function(){
+      var title=$('#fTitle').value.trim();
+      if(!title){toast('请填写旅行名称');$('#fTitle').focus();return}
+      var date=$('#fDate').value,place=$('#fPlace').value.trim();
+      if(isNew){
+        var nt={id:uid(),title:title,date:date,place:place,photos:[],coverIdx:0,createdAt:Date.now()};
+        state.trips.unshift(nt);save();closeSheet();setView('detail',nt.id);toast('已创建「'+title+'」');
+      }else{
+        t.title=title;t.date=date;t.place=place;save();closeSheet();setView('detail',t.id);toast('已保存');
+      }
+    };
+  }
+  function openNewTrip(){openTripSheet(null)}
+
+  function confirmSheet(title,msg,onOk){
+    $('#sheet').innerHTML='<h3>'+esc(title)+'</h3><p style="margin:0;color:var(--muted);font-size:13px">'+msg+'</p>'+
+      '<div class="sheet-actions"><button class="btn-ghost" id="cCancel">取消</button>'+
+      '<button class="btn-primary btn-danger" id="cOk">确认删除</button></div>';
+    $('#sheetMask').classList.add('open');
+    $('#cCancel').onclick=closeSheet;
+    $('#cOk').onclick=function(){closeSheet();onOk()};
+  }
+  $('#newTripBtn').onclick=openNewTrip;
+  document.querySelectorAll('.nav-btn').forEach(function(b){
+    b.onclick=function(){setView(b.dataset.view)};
+  });
+
+  /* ---------- 图片选择与压缩 ---------- */
+  function pickImages(){
+    if(NATIVE_PICK){
+      /* App 内：交给原生打开系统相册，只回传 MediaStore id，不复制图片 */
+      try{YuejiBridge.pickPhotos();return}catch(e){}
+    }
+    pendingFileTarget='image';$('#filePicker').value='';$('#filePicker').click();
+  }
+
+  /* 原生选图回调：list = [{id, w, h}] */
+  window.__onPhotosPicked=function(list){
+    var t=currentTrip();if(!t)return;
+    if(!list||!list.length)return;
+    var ok=0;
+    list.forEach(function(it){
+      if(!it||!it.id)return;
+      t.photos.push({id:uid(),pid:it.id,w:it.w||0,h:it.h||0,addedAt:Date.now()});ok++;
+    });
+    if(!ok)return;
+    if(save()){
+      renderDetail();
+      $('#pageSub').textContent=((t.place||'未填地点')+' · '+t.photos.length+' 张照片');
+      toast('已加入 '+ok+' 张照片');
+    }
+  };
+  window.__onPickDenied=function(){toast('需要允许访问相册才能添加照片')};
+  function compress(file){
+    return new Promise(function(resolve,reject){
+      var fr=new FileReader();
+      fr.onerror=function(){reject(new Error('读取失败'))};
+      fr.onload=function(){
+        var img=new Image();
+        img.onerror=function(){reject(new Error('图片解码失败'))};
+        img.onload=function(){
+          var max=1400,w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+          if(!w||!h){reject(new Error('图片尺寸无效'));return}
+          var scale=Math.min(1,max/Math.max(w,h));
+          var cw=Math.round(w*scale),ch=Math.round(h*scale);
+          var cv=document.createElement('canvas');cv.width=cw;cv.height=ch;
+          var ctx=cv.getContext('2d');ctx.drawImage(img,0,0,cw,ch);
+          resolve({data:cv.toDataURL('image/jpeg',0.78),w:cw,h:ch});
+        };
+        img.src=fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  $('#filePicker').addEventListener('change',function(){
+    var files=Array.prototype.slice.call(this.files||[]);
+    this.value='';
+    if(!files.length)return;
+    var t=currentTrip();if(!t){toast('请先打开一次旅行');return}
+    toast('正在处理 '+files.length+' 张照片…');
+    var done=0,ok=0;
+    files.forEach(function(f){
+      compress(f).then(function(p){
+        t.photos.push({id:uid(),data:p.data,w:p.w,h:p.h,addedAt:Date.now()});
+        ok++;done++;finish();
+      }).catch(function(){
+        done++;toast('有照片无法读取，已跳过');finish();
+      });
+    });
+    function finish(){
+      if(done<files.length)return;
+      if(!ok)return;
+      if(save()){renderDetail();$('#pageSub').textContent=((t.place||'未填地点')+' · '+t.photos.length+' 张照片');toast('已加入 '+ok+' 张照片')}
+    }
+  });
+
+  $('#jsonPicker').addEventListener('change',function(){
+    var f=this.files&&this.files[0];this.value='';if(!f)return;
+    var fr=new FileReader();
+    fr.onload=function(){
+      try{
+        var d=JSON.parse(fr.result);
+        if(!d||!Array.isArray(d.trips))throw new Error('格式不对');
+        confirmSheet('导入备份？','导入将覆盖当前所有旅行与照片（共 '+d.trips.length+' 次旅行）。',function(){
+          state.trips=d.trips;save();setView('home');toast('已导入备份');
+        });
+      }catch(e){toast('备份文件无法识别')}
+    };
+    fr.readAsText(f);
+  });
+
+  /* ---------- 灯箱 ---------- */
+  function openLightbox(i){state.lbIndex=i;showLb();$('#lightbox').classList.add('open')}
+  function closeLightbox(){$('#lightbox').classList.remove('open')}
+  function showLb(){
+    var t=currentTrip();if(!t||!t.photos.length){closeLightbox();return}
+    var n=t.photos.length;
+    state.lbIndex=(state.lbIndex+n)%n;
+    $('#lbImg').classList.remove('miss');$('#lightbox').classList.remove('missing');
+    $('#lbImg').src=photoSrc(t.photos[state.lbIndex],1600);
+    $('#lbCount').textContent=(state.lbIndex+1)+' / '+n;
+    $('#lbPrev').disabled=n<2;$('#lbNext').disabled=n<2;
+    $('#lbCover').textContent=(t.coverIdx||0)===state.lbIndex?'当前封面':'设为封面';
+  }
+  $('#lbClose').onclick=closeLightbox;
+  $('#lbPrev').onclick=function(){state.lbIndex--;showLb()};
+  $('#lbNext').onclick=function(){state.lbIndex++;showLb()};
+  $('#lbCover').onclick=function(){
+    var t=currentTrip();if(!t)return;
+    t.coverIdx=state.lbIndex;save();showLb();renderDetail();toast('已设为封面');
+  };
+  $('#lbDelete').onclick=function(){
+    var t=currentTrip();if(!t)return;
+    closeLightbox();
+    confirmSheet('移除这张照片？','只从这次旅行里移除，手机相册中的原图不会被删除。',function(){
+      t.photos.splice(state.lbIndex,1);
+      if(!t.photos.length)t.coverIdx=0;
+      else if(t.coverIdx>=t.photos.length)t.coverIdx=0;
+      save();renderDetail();toast('已移除照片');
+    });
+  };
+  document.addEventListener('keydown',function(e){
+    if(!$('#lightbox').classList.contains('open'))return;
+    if(e.key==='Escape')closeLightbox();
+    if(e.key==='ArrowLeft'){state.lbIndex--;showLb()}
+    if(e.key==='ArrowRight'){state.lbIndex++;showLb()}
+  });
+  var tx=0;
+  $('#lightbox').addEventListener('touchstart',function(e){tx=e.touches[0].clientX},{passive:true});
+  $('#lightbox').addEventListener('touchend',function(e){
+    var dx=e.changedTouches[0].clientX-tx;
+    if(Math.abs(dx)>50){state.lbIndex+=dx<0?1:-1;showLb()}
+  },{passive:true});
+
+  /* Touch press: a tap holds .is-pressed for at least --press-dur, so the press shows in full. */
+  (function(){
+    var SEL='button,[role="button"],[role="tab"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="option"],[role="switch"],summary,.t-pressable';
+    var min=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--press-dur'))||150;
+    document.addEventListener('pointerdown',function(e){
+      if(e.pointerType==='mouse')return;
+      var el=e.target&&e.target.closest&&e.target.closest(SEL);
+      if(!el||el.disabled)return;
+      var t0=performance.now();
+      clearTimeout(el._tPress);
+      el.classList.add('is-pressed');
+      function up(){
+        document.removeEventListener('pointerup',up,true);
+        document.removeEventListener('pointercancel',up,true);
+        el._tPress=setTimeout(function(){el.classList.remove('is-pressed')},Math.max(0,min-(performance.now()-t0)));
+      }
+      document.addEventListener('pointerup',up,true);
+      document.addEventListener('pointercancel',up,true);
+    },{passive:true});
+  })();
+
+  load();
+  setView('home');
+})();
+</script>
+</body>
+</html>

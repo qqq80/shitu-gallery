@@ -1,0 +1,16 @@
+# build output
+android/build/
+android/*.apk
+
+# signing keys — never commit
+android/keystore/
+*.jks
+*.keystore
+keystore.properties
+
+# misc
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+.tmp*

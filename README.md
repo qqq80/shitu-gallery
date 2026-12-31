@@ -1,0 +1,102 @@
+# 拾途 · Shitu Gallery
+
+极简旅行相册：**一个可离线打开的单文件 HTML 页面**，加一个**零依赖的原生 WebView 安卓 App**。  
+按「哪次旅行」建相册、选照片、翻看，四种动效展示方式随意切换。
+
+> App 内照片**直接引用手机系统相册原图，不复制一份进 App**：相册数据里只存照片索引，几乎不占空间；删除原图后画廊对应位置会显示「原图已不在相册」。
+
+下载 APK：[Releases](https://github.com/qqq80/shitu-gallery/releases/latest)
+
+## 功能
+
+- **旅行分组**：名称 / 日期 / 地点 / 封面，随时新增、编辑、删除
+- **四种展示方式**（详情页顶部一键切换）
+  - 叠卡：CSS 3D 透视纵深叠卡（Depth Carousel 风格），箭头 / 拖拽 / 滚轮翻阅
+  - 弧形：弯曲长廊 + 边缘渐隐（Circular Gallery 风格），点卡片展开
+  - 扇形：Tilt photo gallery 动效，悬停展开、点击倾斜飞入、带角度飞回原位（含 Canvas 逐像素弯曲）
+  - 网格：瀑布流，适合一次看全
+- **相册引用模式**（App 内）：调起系统相册多选，照片只记录 `MediaStore` id；原生按宽度档位（240/400/640/960/1280/1600/2560）解码缩放后经 `/photo/{id}?w=N` 路由提供，带内存 LRU 缓存
+- **兼容旧数据**：早期版本内嵌的 base64 照片照常显示，可与引用照片混排
+- **备份**：导出 / 导入 JSON；App 内导出保存在 `Android/data/com.xinle.gallery/files/Download/`
+- **动效克制**：保留 `prefers-reduced-motion` 回退
+- **零第三方依赖**：网页无任何外链资源；安卓壳不用 Gradle / AndroidX，只用 `aapt2`、`javac`、`d8`、`zipalign`、`apksigner`
+
+## 目录结构
+
+```
+.
+├── 旅行画廊.html            # 单文件页面（浏览器直接打开即用）
+└── android/                 # 原生 WebView 安卓工程
+    ├── build.sh             # 一键出包脚本（Linux / macOS / Git Bash）
+    ├── version.env          # 版本号（VERSION_CODE / VERSION_NAME）
+    └── app/
+        ├── AndroidManifest.xml
+        ├── assets/
+        │   ├── yueji.html   # 与根目录 旅行画廊.html 保持一致
+        │   └── boot.js      # 本地镜像双写 / 恢复脚本
+        ├── java/com/xinle/gallery/
+        │   ├── MainActivity.java   # WebView、选图、/photo 路由、备份导出
+        │   ├── MirrorStore.java    # localStorage 镜像与快照
+        │   ├── PageInjector.java   # 恢复脚本注入
+        │   └── BackupProvider.java # 备份文件 ContentProvider
+        └── res/             # 图标与字符串
+```
+
+## 快速开始
+
+### 网页版
+
+直接用浏览器打开 `旅行画廊.html`：
+
+- 新建旅行 → 添加照片（走文件选择器，压缩后以 base64 存 `localStorage`）
+- 适合电脑 / 手机浏览器离线看，也可直接发给别人
+- 清浏览器数据会丢，记得在「备份」页导出 JSON
+
+### 安卓 App
+
+1. 到 [Releases](https://github.com/qqq80/shitu-gallery/releases/latest) 下载 `shitu-gallery-v*.apk`
+2. 手机允许「安装未知来源应用」后安装（Android 8.0+）
+3. 首次「添加照片」会请求相册读取权限，选择允许访问全部照片
+4. 之后照片都从系统相册读取，App 内只存索引
+
+## 自行构建 APK
+
+环境：
+
+- JDK 17+（`javac` / `keytool`）
+- Android SDK：`platforms/android-34`、`build-tools/34.0.0`（需要 `aapt2`、`aapt`、`zipalign`、`apksigner`）
+- Python 3（打包 `classes.dex` 用）
+- **D8**：build-tools 34 自带的 D8 较旧，若用新 JDK 编译出现报错，可换用 build-tools 35 的 `d8.jar` 并设置 `D8_JAR` 环境变量
+
+```bash
+export ANDROID_SDK_ROOT=/path/to/android-sdk
+# 可选：export D8_JAR=/path/to/build-tools/35.0.0/lib/d8.jar
+cd android
+./build.sh
+```
+
+产物为 `android/shitu-gallery-v<版本号>.apk`（脚本输出文件名见 `build.sh`）。
+
+说明：
+
+- 仓库**不包含签名密钥**。首次构建时 `build.sh` 会在 `android/keystore/` 下自动生成新密钥；之后请自行备份并长期复用，否则新包无法覆盖旧包升级。
+- Windows 下原生 `aapt2.exe` 对含中文的工程路径不友好，请将工程放到纯 ASCII 路径再构建；`aapt dump badging` 对中文 APK 文件名也会报错，核验时可复制一份 ASCII 文件名。
+- 升级版本：修改 `android/version.env` 中的 `VERSION_CODE`（递增）与 `VERSION_NAME`。
+
+## 数据与隐私
+
+- 全部数据只存在本机，不联网、不上传
+- 网页版：`localStorage['gallery.v1']`
+- App 版：WebView `localStorage` + 原生镜像 `filesDir/gallery/mirror.json`（含 3 份快照，异常时自动恢复）
+- **引用模式**：相册只记录照片的 `MediaStore` id 和宽高，照片本体不写入 App。卸载 App 不会删除相册原图；反过来，在系统相册删除原图后，画廊里对应照片会显示占位
+- 备份 JSON 保存的是旅行信息与照片索引：**换手机后照片索引不会自动对应**，需要迁移照片本体时请另行导出原图
+- 权限：仅「读取相册照片」（Android 13+ 为 `READ_MEDIA_IMAGES`，Android 12 及以下为 `READ_EXTERNAL_STORAGE`）
+
+## 致谢
+
+- 扇形展示的动效参数与实现源自 [transitions.dev](https://transitions.dev) Community 的「Tilt photo gallery」配方
+- 叠卡 / 弧形展示的思路参考 [React Bits](https://www.reactbits.dev) 的 Depth Carousel 与 Circular Gallery
+
+## License
+
+[MIT](LICENSE)
