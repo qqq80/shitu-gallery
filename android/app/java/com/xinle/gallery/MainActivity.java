@@ -679,16 +679,19 @@ public class MainActivity extends Activity {
             try { id = ContentUris.parseId(u); } catch (Exception e) { continue; }
             if (id <= 0) continue;
             int w = 0, h = 0;
+            long dt = 0;
             Cursor c = null;
             try {
                 Uri item = ContentUris.withAppendedId(
                     MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id);
                 c = cr.query(item, new String[] {
-                    MediaStore.Images.Media.WIDTH, MediaStore.Images.Media.HEIGHT
+                    MediaStore.Images.Media.WIDTH, MediaStore.Images.Media.HEIGHT,
+                    MediaStore.Images.Media.DATE_TAKEN
                 }, null, null, null);
                 if (c != null && c.moveToFirst()) {
                     w = c.getInt(0);
                     h = c.getInt(1);
+                    dt = c.isNull(2) ? 0 : c.getLong(2);
                 }
             } catch (Exception ignored) {
             } finally {
@@ -697,6 +700,7 @@ public class MainActivity extends Activity {
             try {
                 JSONObject o = new JSONObject();
                 o.put("id", id);
+                o.put("dt", dt);
                 o.put("w", w);
                 o.put("h", h);
                 arr.put(o);
