@@ -24,7 +24,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ROOT="$(cygpath -m "$ROOT")" ;; esac
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/opt/android-sdk}}"
-OUT="$ROOT/build"
+# aapt2 等原生工具处理不了含中文的绝对路径：cd 进项目目录后全程用 ASCII 相对路径
+cd "$ROOT"
+OUT="build"
 
 # 版本号：环境变量优先，其次仓库根目录 version.env（发版以 version.env 为准，CI 靠它对齐 tag）
 if [[ -f "$ROOT/version.env" ]]; then
@@ -72,7 +74,7 @@ KSP="$ROOT/keystore/keystore.properties"
 
 [[ -f "$AJAR" ]] || { echo "[x] 缺少 android.jar: $AJAR"; exit 1; }
 [[ -x "$AAPT2" ]] || { echo "[x] 缺少 build-tools 34: $BT"; exit 1; }
-[[ -f "$ROOT/app/assets/yueji.html" ]] || { echo "[x] 缺少 app/assets/yueji.html"; exit 1; }
+[[ -f app/assets/yueji.html ]] || { echo "[x] 缺少 app/assets/yueji.html"; exit 1; }
 
 mkdir -p "$ROOT/keystore" "$OUT"
 
@@ -101,23 +103,23 @@ KS_PASS="${YUEJI_KS_PASS:-$(sed -n 's/^storePassword=//p' "$KSP" | head -1)}"
 
 echo "[1/8] 编译资源"
 rm -rf "$OUT"; mkdir -p "$OUT/flat" "$OUT/gen" "$OUT/classes" "$OUT/dex"
-"$AAPT2" compile --dir "$ROOT/app/res" -o "$OUT/flat/"
+"$AAPT2" compile --dir app/res -o "$OUT/flat/"
 
 echo "[2/8] 生成 Manifest (versionCode=$VC, versionName=$VN)"
 MAN="$OUT/AndroidManifest.xml"
 sed -e "s/__VERSION_CODE__/$VC/g" -e "s/__VERSION_NAME__/$VN/g" \
-  "$ROOT/app/AndroidManifest.xml" > "$MAN"
+  app/AndroidManifest.xml > "$MAN"
 
 echo "[3/8] 链接资源 + 生成 R.java"
 FLATS=$(find "$OUT/flat" -name '*.flat' | sort)
 "$AAPT2" link -o "$OUT/base.apk" \
   -I "$AJAR" --manifest "$MAN" \
   --java "$OUT/gen" --auto-add-overlay \
-  -A "$ROOT/app/assets" \
+  -A app/assets \
   $FLATS
 
 echo "[4/8] 编译 Java"
-SRCS=$(find "$ROOT/app/java" "$OUT/gen" -name '*.java' | sort)
+SRCS=$(find app/java "$OUT/gen" -name '*.java' | sort)
 javac --release 8 -encoding UTF-8 -classpath "$AJAR" -d "$OUT/classes" $SRCS
 
 echo "[5/8] 转 dex"

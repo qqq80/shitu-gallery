@@ -758,6 +758,25 @@ body[data-view="detail"] .topbar{display:none}
 .photo-flow{column-count:2;column-gap:var(--ui-space-12);padding-top:var(--ui-space-4);animation:viewFade var(--ui-dur-base) var(--ui-ease-standard) both}
 .photo-item{position:relative;display:block;width:100%;break-inside:avoid;margin:0 0 var(--ui-space-12);padding:0;border-radius:var(--ui-radius-md);overflow:hidden;background:var(--ui-surface-muted)}
 .photo-item img{display:block;width:100%;height:auto}
+/* ---------- 照片分类（人物 / 风景，系统人脸检测离线识别） ---------- */
+.face-bar{margin-bottom:var(--ui-space-4)}
+.face-bar[hidden]{display:none}
+.face-chips button{min-width:74px}
+.face-badge{
+  position:absolute;left:8px;bottom:8px;width:22px;height:22px;border-radius:50%;
+  display:grid;place-items:center;z-index:1;
+  background:color-mix(in srgb,var(--lb-bg) 62%,transparent);color:var(--lb-fg);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+.face-badge svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lb-face{
+  display:inline-flex;align-items:center;gap:5px;margin-left:10px;padding:3px 10px;border-radius:var(--ui-radius-full);
+  background:color-mix(in srgb,var(--lb-bg) 58%,transparent);color:var(--lb-fg);
+  font-size:var(--ui-fs-caption);font-weight:700;letter-spacing:.02em;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+.lb-face[hidden]{display:none}
+.lb-face svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* ---------- 管理页 ---------- */
 .stat-row{display:flex;gap:var(--ui-space-8);margin-top:var(--ui-space-16)}
@@ -2476,7 +2495,7 @@ html[data-bigfont] .info-flip .v-flip__inner{height:240px}
 </div>
 
 <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="查看照片">
-  <div class="lb-bar"><span id="lbCount"></span><button class="lb-close" id="lbClose" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="lb-bar"><span id="lbCount"></span><span class="lb-face" id="lbFace" hidden></span><button class="lb-close" id="lbClose" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <button class="lb-nav left" id="lbPrev" aria-label="上一张"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
   <img class="lb-img" id="lbImg" alt="旅行照片">
   <button class="lb-nav right" id="lbNext" aria-label="下一张"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
@@ -2500,9 +2519,104 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
   var VER='1.3.0';
   var THEME_KEY='gallery.theme',BIG_KEY='gallery.bigfont';
   var state={trips:[],view:'home',tripId:null,lbIndex:0,mode:'depth',dcPos:0,cgScroll:0,cgOpen:false,fanFront:0,homeEntered:false,
+    faceFilter:'',_faceSig:'',
     homeLayout:(function(){try{return localStorage.getItem('gallery.homelayout')==='time'?'time':'grid'}catch(e){return 'grid'}})()};
   var pendingFileTarget=null;
   var NATIVE_PICK=!!(window.YuejiBridge&&typeof window.YuejiBridge.pickPhotos==='function');
+  var NATIVE_DETECT=!!(window.YuejiBridge&&typeof window.YuejiBridge.detectFaces==='function');
+
+  /* ---------- 照片分类（人物 / 风景） ----------
+     原生 YuejiBridge.detectFaces(csv) 用系统 FaceDetector 离线识别人脸，
+     页面把结果缓存到 localStorage['gallery.faces']（pid → 1 有人脸 / 0 没有），
+     只对没算过的照片补算；旧 base64 照片没有 pid，不参与分类也不误标。 */
+  var FACE_KEY='gallery.faces';
+  var faceMap=(function(){try{var v=JSON.parse(localStorage.getItem(FACE_KEY));return (v&&typeof v==='object')?v:{}}catch(e){return {}}})();
+  function saveFaces(){try{localStorage.setItem(FACE_KEY,JSON.stringify(faceMap))}catch(e){}}
+  function faceOf(p){
+    if(!p||!p.pid)return undefined;
+    var v=faceMap[String(p.pid)];
+    return v===1?'p':(v===0?'s':undefined);
+  }
+  var faceScanning=false;
+  function ensureFaces(){
+    if(!NATIVE_DETECT||faceScanning)return;
+    var need=[];
+    state.trips.forEach(function(t){t.photos.forEach(function(p){
+      if(p.pid&&faceMap[String(p.pid)]===undefined&&need.indexOf(String(p.pid))<0)need.push(String(p.pid));
+    })});
+    if(!need.length)return;
+    faceScanning=true;
+    (function step(){
+      if(!need.length){faceScanning=false;refreshAfterFaces();return}
+      var batch=need.splice(0,12);
+      var got='';
+      try{got=window.YuejiBridge.detectFaces(batch.join(','))||''}catch(e){}
+      var hit={};
+      got.split(',').forEach(function(s){if(s)hit[s]=1});
+      batch.forEach(function(s){faceMap[s]=hit[s]===1?1:0});
+      saveFaces();
+      refreshAfterFaces();
+      setTimeout(step,30);
+    })();
+  }
+  function refreshAfterFaces(){
+    if(state.view!=='detail')return;
+    var t=currentTrip();if(!t||!t.photos.length)return;
+    var pc=0,sc=0;
+    t.photos.forEach(function(p){var f=faceOf(p);if(f==='p')pc++;else if(f==='s')sc++});
+    var sig=pc+'/'+sc;
+    if(sig===state._faceSig)return;
+    state._faceSig=sig;
+    renderFaceBar(t);
+    if(state.faceFilter)renderStage();
+  }
+  function renderFaceBar(t){
+    var bar=$('#faceBar');if(!bar)return;
+    var pc=0,sc=0;
+    t.photos.forEach(function(p){var f=faceOf(p);if(f==='p')pc++;else if(f==='s')sc++});
+    state._faceSig=pc+'/'+sc;
+    if(!(pc+sc)){bar.hidden=true;bar.innerHTML='';return}
+    function chip(v,label){
+      var on=(state.faceFilter||'')===v;
+      return '<button type="button" class="seg-btn'+(on?' active':'')+'" data-face="'+v+'" role="tab" aria-selected="'+on+'">'+label+'</button>';
+    }
+    bar.hidden=false;
+    bar.innerHTML='<div class="sc-seg seg-mini face-chips" role="tablist" aria-label="照片分类">'+
+      chip('','全部 '+t.photos.length)+chip('p','人物 '+pc)+chip('s','风景 '+sc)+'</div>';
+    bar.querySelectorAll('.seg-btn').forEach(function(b){
+      b.onclick=function(){
+        state.faceFilter=b.dataset.face||'';
+        renderFaceBar(t);renderStage();
+        $('#modeDock').hidden=!!state.faceFilter;
+      };
+    });
+  }
+  function faceBadge(p){
+    var f=faceOf(p);
+    return f?'<span class="face-badge" aria-hidden="true">'+(f==='p'?ICON.person:ICON.scene)+'</span>':'';
+  }
+  /* 筛选生效时用网格浏览：data-i 仍是原始索引，点开灯箱照常走完整列表 */
+  function renderFilteredGrid(t,stage){
+    var list=[],idx=[];
+    t.photos.forEach(function(p,i){
+      var f=faceOf(p);
+      if((state.faceFilter==='p'&&f==='p')||(state.faceFilter==='s'&&f==='s')){list.push(p);idx.push(i)}
+    });
+    if(!list.length){
+      stage.innerHTML='<div class="empty"><div class="empty-art">'+(state.faceFilter==='p'?ICON.person:ICON.scene)+'</div>'+
+        '<h3>'+(state.faceFilter==='p'?'没有人物照':'没有风景照')+'</h3><p>换一个分类看看</p></div>';
+      return;
+    }
+    var g='<div class="photo-flow">';
+    list.forEach(function(p,k){
+      g+='<button class="photo-item" data-i="'+idx[k]+'">'+
+        '<img src="'+photoSrc(p,400)+'" alt="照片 '+(idx[k]+1)+'" loading="lazy">'+faceBadge(p)+'</button>';
+    });
+    stage.innerHTML=g+'</div>';
+    stage.querySelectorAll('.photo-item').forEach(function(b){
+      b.onclick=function(){openLightbox(parseInt(b.dataset.i,10))};
+    });
+  }
 
   /* ---------- 主题（跟随系统 / 浅色 / 深色）与大字号：只换令牌，不写覆盖样式 ---------- */
   function sysTheme(){
@@ -2558,6 +2672,8 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
     mDepth:'<svg viewBox="0 0 24 24"><rect x="7" y="4" width="10" height="16" rx="2"/><path d="M4 8v8M20 8v8"/></svg>',
     mCircular:'<svg viewBox="0 0 24 24"><path d="M4 16a10 10 0 0 1 16 0"/><path d="M7 16a6 6 0 0 1 10 0"/></svg>',
     mFan:'<svg viewBox="0 0 24 24"><path d="M12 20 5 6M12 20l7-14M12 20V4"/></svg>',
+    person:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0"/></svg>',
+    scene:'<svg viewBox="0 0 24 24"><path d="m3 18 5-8 4 6 3-4 6 6z"/><circle cx="17.2" cy="6.8" r="2"/></svg>',
     mGrid:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/></svg>',
     mPosters:'<svg viewBox="0 0 24 24"><rect x="6" y="7" width="9" height="13" rx="1.8"/><path d="M9.5 4H18a2 2 0 0 1 2 2v10"/></svg>',
     mMorph:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 9.2c2.6-.6 4.8.8 5.4 3-.5 2.4-2.8 4.2-5.4 3.6"/></svg>'
@@ -2627,7 +2743,7 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
   /* ---------- 视图切换 ---------- */
   function setView(v,tripId){
     destroyStageEngines();
-    if(v==='detail'&&state.view!=='detail')state.detailFrom=(state.view==='map')?'map':'home';
+    if(v==='detail'&&state.view!=='detail'){state.detailFrom=(state.view==='map')?'map':'home';state.faceFilter=''}
     state.view=v;
     if(tripId!==undefined)state.tripId=tripId;
     ['home','detail','backup','map'].forEach(function(k){
@@ -2787,6 +2903,7 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
       '<button class="sc-back" id="backHome" aria-label="返回画廊">'+ICON.back+'</button>'+
       '<div class="d-title"><h2>'+esc(t.title)+'</h2><p>'+esc(detailSub(t))+'</p></div>'+
       '<button class="sc-btn-primary v-ripple d-add" id="addPhotos">'+ICON.plus+' 添加照片</button></div>'+
+      '<div class="face-bar" id="faceBar" hidden></div>'+
       '<div id="galleryStage" class="d-stage"></div>';
     $('#modeDock').innerHTML='<div class="sc-tabbar d-dock-bar">'+
       '<div class="d-modes" id="modeScroller" role="tablist" aria-label="展示方式">'+
@@ -2796,6 +2913,9 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
     $('#backHome').onclick=function(){setView(state.detailFrom==='map'?'map':'home')};
     $('#tripMore').onclick=function(){openTripActions(t)};
     $('#addPhotos').onclick=pickImages;
+    renderFaceBar(t);
+    ensureFaces();
+    $('#modeDock').hidden=!!state.faceFilter;
     $('#modeDock').querySelectorAll('.mode-tab').forEach(function(b){
       b.onclick=function(){
         if(state.mode===b.dataset.mode)return;
@@ -2844,11 +2964,12 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
         '<p>点右上角「添加照片」，从手机相册里挑几张吧</p></div>';
       return;
     }
+    if(state.faceFilter){renderFilteredGrid(t,stage);return}
     if(state.mode==='grid'){
       var g='<div class="photo-flow">';
       t.photos.forEach(function(p,i){
         g+='<button class="photo-item" data-i="'+i+'">'+
-          '<img src="'+photoSrc(p,400)+'" alt="照片 '+(i+1)+'" loading="lazy"></button>';
+          '<img src="'+photoSrc(p,400)+'" alt="照片 '+(i+1)+'" loading="lazy">'+faceBadge(p)+'</button>';
       });
       stage.innerHTML=g+'</div>';
       stage.querySelectorAll('.photo-item').forEach(function(b){
@@ -6444,6 +6565,10 @@ function initMorphSlider(root, options = {}) {
     $('#lbImg').classList.remove('miss');$('#lightbox').classList.remove('missing');
     $('#lbImg').src=photoSrc(t.photos[state.lbIndex],1600);
     $('#lbCount').textContent=(state.lbIndex+1)+' / '+n;
+    var f=faceOf(t.photos[state.lbIndex]);
+    var lf=$('#lbFace');
+    if(f){lf.hidden=false;lf.innerHTML=(f==='p'?ICON.person:ICON.scene)+'<span>'+(f==='p'?'人物':'风景')+'</span>'}
+    else lf.hidden=true;
     $('#lbPrev').disabled=n<2;$('#lbNext').disabled=n<2;
     $('#lbCover').textContent=(t.coverIdx||0)===state.lbIndex?'当前封面':'设为封面';
   }

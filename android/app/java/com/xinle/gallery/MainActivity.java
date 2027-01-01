@@ -16,6 +16,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.media.FaceDetector;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -317,6 +318,92 @@ public class MainActivity extends Activity {
         int len = out.length();
         if (len > 0 && out.charAt(len - 1) == ',') out.setLength(len - 1);
         return out.toString();
+    }
+
+    /**
+     * 批量人脸检测：入参逗号分隔的照片 id，返回检测到人脸的 id（逗号分隔）。
+     * 用系统自带 FaceDetector 离线识别，零依赖不联网；单张失败按「无人脸」处理，
+     * 由页面侧缓存结果（gallery.faces），只对新增照片补算。
+     */
+    @JavascriptInterface
+    public String detectFaces(String csv) { return detectFaceIds(csv); }
+
+    private String detectFaceIds(String csv) {
+        if (csv == null || csv.isEmpty()) return "";
+        String[] ids = csv.split(",");
+        StringBuilder out = new StringBuilder();
+        ContentResolver cr = getContentResolver();
+        for (int i = 0; i < ids.length; i++) {
+            long id;
+            try { id = Long.parseLong(ids[i].trim()); } catch (Exception e) { continue; }
+            if (id <= 0) continue;
+            if (bitmapHasFace(cr, id)) out.append(id).append(',');
+        }
+        int len = out.length();
+        if (len > 0 && out.charAt(len - 1) == ',') out.setLength(len - 1);
+        return out.toString();
+    }
+
+    /** 单张照片人脸检测：解码到约 320px 小图（RGB_565 + 偶数宽度），置信度 0.3 以上算有人脸。 */
+    private boolean bitmapHasFace(ContentResolver cr, long imageId) {
+        Uri uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, imageId);
+        Bitmap bmp = null;
+        InputStream in = null;
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            in = cr.openInputStream(uri);
+            if (in == null) return false;
+            BitmapFactory.decodeStream(in, null, bounds);
+            closeQuietly(in);
+            in = null;
+            int ow = bounds.outWidth, oh = bounds.outHeight;
+            if (ow <= 0 || oh <= 0) return false;
+
+            int sample = 1;
+            int longSide = Math.max(ow, oh);
+            while (longSide / (sample * 2) >= 320) sample *= 2;
+            BitmapFactory.Options opt = new BitmapFactory.Options();
+            opt.inSampleSize = sample;
+            opt.inPreferredConfig = Bitmap.Config.RGB_565;
+            in = cr.openInputStream(uri);
+            if (in == null) return false;
+            bmp = BitmapFactory.decodeStream(in, null, opt);
+            closeQuietly(in);
+            in = null;
+            if (bmp == null) return false;
+
+            // FaceDetector 硬性要求：RGB_565 且宽度为偶数
+            if (bmp.getConfig() != Bitmap.Config.RGB_565) {
+                Bitmap c = bmp.copy(Bitmap.Config.RGB_565, false);
+                bmp.recycle();
+                bmp = c;
+            }
+            int w = bmp.getWidth(), h = bmp.getHeight();
+            if (w < 4 || h < 4) return false;
+            if (w % 2 != 0) {
+                Bitmap c = Bitmap.createScaledBitmap(bmp, w - 1, h, true);
+                bmp.recycle();
+                bmp = c;
+            }
+
+            final int maxFaces = 4;
+            FaceDetector.Face[] faces = new FaceDetector.Face[maxFaces];
+            FaceDetector fd = new FaceDetector(bmp.getWidth(), bmp.getHeight(), maxFaces);
+            int found = fd.findFaces(bmp, faces);
+            if (found <= 0) return false;
+            double best = 0;
+            for (int i = 0; i < found && i < faces.length; i++) {
+                if (faces[i] != null) best = Math.max(best, faces[i].confidence());
+            }
+            return best >= 0.3;
+        } catch (Throwable t) {
+            Log.w(TAG, "face detect failed: " + imageId);
+            return false;
+        } finally {
+            closeQuietly(in);
+            if (bmp != null) bmp.recycle();
+        }
     }
 
     private static int bucketWidth(int want) {
