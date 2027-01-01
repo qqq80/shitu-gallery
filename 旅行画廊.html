@@ -836,6 +836,10 @@ body[data-view="detail"] .topbar{display:none}
 .sheet-list button:last-child{border-bottom:0}
 .sheet-list button:active{background:var(--ui-surface-muted)}
 .sheet-list button svg{flex:none;width:18px;height:18px;color:var(--ui-ink-3)}
+.sheet-list button .mp-name{flex:1}
+.sheet-list button .mp-check{display:flex;width:18px;height:18px}
+.sheet-list button .mp-check svg{width:18px;height:18px;color:var(--ui-primary)}
+.sheet-list button[aria-checked="false"]{color:var(--ui-ink-3)}
 .sheet-list button.danger{color:var(--ui-warn-ink)}
 .sheet-list button.danger svg{color:var(--ui-warn-ink)}
 
@@ -2517,7 +2521,7 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
 (function(){
   'use strict';
   var KEY='gallery.v1';
-  var VER='1.3.2';
+  var VER='1.3.3';
   var THEME_KEY='gallery.theme',BIG_KEY='gallery.bigfont';
   var state={trips:[],view:'home',tripId:null,lbIndex:0,mode:'depth',dcPos:0,cgScroll:0,cgOpen:false,fanFront:0,homeEntered:false,
     faceFilter:'',_faceSig:'',
@@ -2596,7 +2600,6 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
       b.onclick=function(){
         state.faceFilter=b.dataset.face||'';
         renderFaceBar(t);renderStage();
-        $('#modeDock').hidden=!!state.faceFilter;
       };
     });
   }
@@ -2604,27 +2607,23 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
     var f=faceOf(p);
     return f?'<span class="face-badge" aria-hidden="true">'+(f==='p'?ICON.person:ICON.scene)+'</span>':'';
   }
-  /* 筛选生效时用网格浏览：data-i 仍是原始索引，点开灯箱照常走完整列表 */
-  function renderFilteredGrid(t,stage){
-    var list=[],idx=[];
+  /* 人物/风景筛选视图：faceList 返回命中的原始下标（null=未筛选）；viewTrip 返回只含命中照片的过滤视图，
+     六种展示引擎（叠卡/弧形/扇形/海报/变形/网格）都吃 vt.photos，无需各自改造。 */
+  function faceList(t){
+    if(!state.faceFilter)return null;
+    var idx=[];
     t.photos.forEach(function(p,i){
       var f=faceOf(p);
-      if((state.faceFilter==='p'&&f==='p')||(state.faceFilter==='s'&&f==='s')){list.push(p);idx.push(i)}
+      if((state.faceFilter==='p'&&f==='p')||(state.faceFilter==='s'&&f==='s'))idx.push(i);
     });
-    if(!list.length){
-      stage.innerHTML='<div class="empty"><div class="empty-art">'+(state.faceFilter==='p'?ICON.person:ICON.scene)+'</div>'+
-        '<h3>'+(state.faceFilter==='p'?'没有人物照':'没有风景照')+'</h3><p>换一个分类看看</p></div>';
-      return;
-    }
-    var g='<div class="photo-flow">';
-    list.forEach(function(p,k){
-      g+='<button class="photo-item" data-i="'+idx[k]+'">'+
-        '<img src="'+photoSrc(p,400)+'" alt="照片 '+(idx[k]+1)+'" loading="lazy">'+faceBadge(p)+'</button>';
-    });
-    stage.innerHTML=g+'</div>';
-    stage.querySelectorAll('.photo-item').forEach(function(b){
-      b.onclick=function(){openLightbox(parseInt(b.dataset.i,10))};
-    });
+    return idx;
+  }
+  function viewTrip(t){
+    var m=faceList(t);
+    if(!m)return t;
+    var vt=Object.assign({},t);
+    vt.photos=m.map(function(i){return t.photos[i]});
+    return vt;
   }
 
   /* ---------- 主题（跟随系统 / 浅色 / 深色）与大字号：只换令牌，不写覆盖样式 ---------- */
@@ -2685,8 +2684,19 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
     scene:'<svg viewBox="0 0 24 24"><path d="m3 18 5-8 4 6 3-4 6 6z"/><circle cx="17.2" cy="6.8" r="2"/></svg>',
     mGrid:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/></svg>',
     mPosters:'<svg viewBox="0 0 24 24"><rect x="6" y="7" width="9" height="13" rx="1.8"/><path d="M9.5 4H18a2 2 0 0 1 2 2v10"/></svg>',
-    mMorph:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 9.2c2.6-.6 4.8.8 5.4 3-.5 2.4-2.8 4.2-5.4 3.6"/></svg>'
+    mMorph:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 9.2c2.6-.6 4.8.8 5.4 3-.5 2.4-2.8 4.2-5.4 3.6"/></svg>',
+    check:'<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'
   };
+  /* 展示方式目录与用户自选（localStorage gallery.modes；空/非法回退全量） */
+  var ALL_MODES=[['depth','叠卡',ICON.mDepth],['circular','弧形',ICON.mCircular],['fan','扇形',ICON.mFan],['posters','海报',ICON.mPosters],['morph','变形',ICON.mMorph],['grid','网格',ICON.mGrid]];
+  function dockModes(){
+    var all=ALL_MODES.map(function(m){return m[0]});
+    var sel=null;
+    try{sel=JSON.parse(localStorage.getItem('gallery.modes')||'null')}catch(e){}
+    if(!Array.isArray(sel))return all;
+    sel=sel.filter(function(k){return all.indexOf(k)>=0});
+    return sel.length?sel:all;
+  }
 
   function $(s){return document.querySelector(s)}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
@@ -2902,7 +2912,8 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
   function renderDetail(){
     var t=currentTrip();var el=$('#view-detail');
     if(!t){setView('home');return}
-    var modes=[['depth','叠卡',ICON.mDepth],['circular','弧形',ICON.mCircular],['fan','扇形',ICON.mFan],['posters','海报',ICON.mPosters],['morph','变形',ICON.mMorph],['grid','网格',ICON.mGrid]];
+    var modes=ALL_MODES.filter(function(m){return dockModes().indexOf(m[0])>=0});
+    if(!modes.some(function(m){return m[0]===state.mode}))state.mode=modes[0][0];
     var tabs='';
     modes.forEach(function(m){
       var on=state.mode===m[0];
@@ -2924,7 +2935,6 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
     $('#addPhotos').onclick=pickImages;
     renderFaceBar(t);
     ensureFaces();
-    $('#modeDock').hidden=!!state.faceFilter;
     $('#modeDock').querySelectorAll('.mode-tab').forEach(function(b){
       b.onclick=function(){
         if(state.mode===b.dataset.mode)return;
@@ -2952,28 +2962,63 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
     $('#sheet').innerHTML='<div class="sc-sheet-bar"></div><h3>'+esc(t.title)+'</h3>'+
       '<div class="sheet-list">'+
       '<button id="actEdit">'+ICON.edit+' 编辑旅行信息</button>'+
+      '<button id="actModes">'+ICON.mGrid+' 展示方式管理</button>'+
       '<button id="actDel" class="danger">'+ICON.trash+' 删除这次旅行</button></div>'+
       '<div class="sheet-actions"><button class="sc-btn-ghost v-ripple" id="actCancel">取消</button></div>';
     openSheet();
     $('#actCancel').onclick=closeSheet;
     $('#actEdit').onclick=function(){closeSheet();openTripSheet(t)};
+    $('#actModes').onclick=function(){closeSheet();openModePrefs()};
     $('#actDel').onclick=function(){closeSheet();confirmSheet('删除这次旅行？','「'+esc(t.title)+'」的 '+t.photos.length+' 张照片会从画廊移除；手机相册里的原图不受影响。',function(){
       state.trips=state.trips.filter(function(x){return x.id!==t.id});save();setView('home');toast('已删除旅行','success');
     })};
   }
 
+  /* 展示方式管理：勾选想保留的方式，存 localStorage gallery.modes；至少留一种 */
+  function openModePrefs(){
+    function row(m){
+      var on=dockModes().indexOf(m[0])>=0;
+      return '<button type="button" role="checkbox" aria-checked="'+on+'" data-mode="'+m[0]+'" class="mode-pref">'+
+        m[2]+'<span class="mp-name">'+m[1]+'</span><span class="mp-check">'+(on?ICON.check:'')+'</span></button>';
+    }
+    $('#sheet').innerHTML='<div class="sc-sheet-bar"></div><h3>展示方式管理</h3>'+
+      '<p class="acc-desc">勾选想保留的展示方式，底部胶囊只显示选中的（至少保留一种）。</p>'+
+      '<div class="sheet-list" id="modePrefs">'+ALL_MODES.map(row).join('')+'</div>'+
+      '<div class="sheet-actions"><button class="sc-btn-primary v-ripple" id="modeDone">完成</button></div>';
+    openSheet();
+    $('#sheet').querySelectorAll('.mode-pref').forEach(function(b){
+      b.onclick=function(){
+        var cur=dockModes(),k=b.dataset.mode,i=cur.indexOf(k);
+        if(i>=0){
+          if(cur.length<=1){toast('至少保留一种展示方式');return}
+          cur.splice(i,1);
+        }else cur.push(k);
+        try{localStorage.setItem('gallery.modes',JSON.stringify(cur))}catch(e){}
+        var on=b.getAttribute('aria-checked')==='true';
+        b.setAttribute('aria-checked',String(!on));
+        b.querySelector('.mp-check').innerHTML=!on?ICON.check:'';
+        if(cur.indexOf(state.mode)<0){state.mode=cur[0];state.cgOpen=false;state.cgScroll=0}
+      };
+    });
+    $('#modeDone').onclick=function(){closeSheet();renderDetail()};
+  }
+
 
   /* ---------- 展示引擎：叠卡（vela depth-carousel）/ 弧形 / 网格 ---------- */
   function renderStage(){
-    var t=currentTrip(),stage=$('#galleryStage');if(!t||!stage)return;
-    var n=t.photos.length;
+    var t0=currentTrip(),stage=$('#galleryStage');if(!t0||!stage)return;
     destroyStageEngines();
-    if(!n){
-      stage.innerHTML='<div class="empty"><div class="empty-art">'+ICON.camera+'</div><h3>把旅途装进来</h3>'+
-        '<p>点右上角「添加照片」，从手机相册里挑几张吧</p></div>';
+    var t=viewTrip(t0);
+    state._lbMap=faceList(t0);
+    if(!t.photos.length){
+      if(state.faceFilter){
+        var isP=state.faceFilter==='p';
+        stage.innerHTML='<div class="empty"><div class="empty-art">'+(isP?ICON.person:ICON.scene)+'</div><h3>'+(isP?'没有人物照':'没有风景照')+'</h3><p>换一个分类，或切回「全部」看看</p></div>';
+      }else{
+        stage.innerHTML='<div class="empty"><div class="empty-art">'+ICON.camera+'</div><h3>把旅途装进来</h3><p>点右上角「添加照片」，从手机相册里挑几张吧</p></div>';
+      }
       return;
     }
-    if(state.faceFilter){renderFilteredGrid(t,stage);return}
     if(state.mode==='grid'){
       var g='<div class="photo-flow">';
       t.photos.forEach(function(p,i){
@@ -6558,7 +6603,10 @@ function initMorphSlider(root, options = {}) {
   var lbReturn=null;
   function openLightbox(i){
     if(!$('#lightbox').classList.contains('open'))lbReturn=document.activeElement;
-    state.lbIndex=i;showLb();$('#lightbox').classList.add('open');
+    /* 筛选生效时各展示方式传的是过滤视图位置，换算回原始下标 */
+    var m=state._lbMap;
+    state.lbIndex=(m&&m[i]!==undefined)?m[i]:i;
+    showLb();$('#lightbox').classList.add('open');
     try{$('#lbClose').focus({preventScroll:true})}catch(e){}
   }
   function closeLightbox(){
@@ -6569,21 +6617,31 @@ function initMorphSlider(root, options = {}) {
   }
   function showLb(){
     var t=currentTrip();if(!t||!t.photos.length){closeLightbox();return}
-    var n=t.photos.length;
-    state.lbIndex=(state.lbIndex+n)%n;
+    var m=state._lbMap,total=m?m.length:t.photos.length;
+    if(!total){closeLightbox();return}
+    var pos=m?m.indexOf(state.lbIndex):state.lbIndex;
+    if(pos<0)pos=0;
     $('#lbImg').classList.remove('miss');$('#lightbox').classList.remove('missing');
     $('#lbImg').src=photoSrc(t.photos[state.lbIndex],1600);
-    $('#lbCount').textContent=(state.lbIndex+1)+' / '+n;
+    $('#lbCount').textContent=(pos+1)+' / '+total;
     var f=faceOf(t.photos[state.lbIndex]);
     var lf=$('#lbFace');
     if(f){lf.hidden=false;lf.innerHTML=(f==='p'?ICON.person:ICON.scene)+'<span>'+(f==='p'?'人物':'风景')+'</span>'}
     else lf.hidden=true;
-    $('#lbPrev').disabled=n<2;$('#lbNext').disabled=n<2;
+    $('#lbPrev').disabled=total<2;$('#lbNext').disabled=total<2;
     $('#lbCover').textContent=(t.coverIdx||0)===state.lbIndex?'当前封面':'设为封面';
   }
+  /* 灯箱翻页：筛选生效时只在命中照片之间循环 */
+  function lbStep(dir){
+    var m=state._lbMap;
+    if(!m){state.lbIndex--;showLb();return}
+    var pos=m.indexOf(state.lbIndex);if(pos<0)pos=0;
+    pos=(pos+dir+m.length)%m.length;
+    state.lbIndex=m[pos];showLb();
+  }
   $('#lbClose').onclick=closeLightbox;
-  $('#lbPrev').onclick=function(){state.lbIndex--;showLb()};
-  $('#lbNext').onclick=function(){state.lbIndex++;showLb()};
+  $('#lbPrev').onclick=function(){lbStep(-1)};
+  $('#lbNext').onclick=function(){lbStep(1)};
   $('#lbCover').onclick=function(){
     var t=currentTrip();if(!t)return;
     t.coverIdx=state.lbIndex;save();showLb();renderDetail();toast('已设为封面','success');
