@@ -761,6 +761,7 @@ body[data-view="detail"] .topbar{display:none}
 /* ---------- 照片分类（人物 / 风景，系统人脸检测离线识别） ---------- */
 .face-bar{margin-bottom:var(--ui-space-4)}
 .face-bar[hidden]{display:none}
+.face-note{display:inline-block;font-size:12px;line-height:1.6;color:var(--ui-ink-3)}
 .face-chips button{min-width:74px}
 .face-badge{
   position:absolute;left:8px;bottom:8px;width:22px;height:22px;border-radius:50%;
@@ -2516,7 +2517,7 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
 (function(){
   'use strict';
   var KEY='gallery.v1';
-  var VER='1.3.0';
+  var VER='1.3.1';
   var THEME_KEY='gallery.theme',BIG_KEY='gallery.bigfont';
   var state={trips:[],view:'home',tripId:null,lbIndex:0,mode:'depth',dcPos:0,cgScroll:0,cgOpen:false,fanFront:0,homeEntered:false,
     faceFilter:'',_faceSig:'',
@@ -2575,7 +2576,15 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
     var pc=0,sc=0;
     t.photos.forEach(function(p){var f=faceOf(p);if(f==='p')pc++;else if(f==='s')sc++});
     state._faceSig=pc+'/'+sc;
-    if(!(pc+sc)){bar.hidden=true;bar.innerHTML='';return}
+    if(!(pc+sc)){
+      /* 不静默隐藏：让用户能看出「为什么没有分类」——识别中 / 旧格式 / 包不支持 */
+      if(!t.photos.length){bar.hidden=true;bar.innerHTML='';return}
+      var hasPid=t.photos.some(function(p){return p.pid});
+      var note=!hasPid?'此相册照片暂不支持自动分类':(!NATIVE_DETECT?'当前安装包不支持照片分类':'照片识别中…');
+      bar.hidden=false;
+      bar.innerHTML='<span class="face-note">'+note+'</span>';
+      return;
+    }
     function chip(v,label){
       var on=(state.faceFilter||'')===v;
       return '<button type="button" class="seg-btn'+(on?' active':'')+'" data-face="'+v+'" role="tab" aria-selected="'+on+'">'+label+'</button>';
