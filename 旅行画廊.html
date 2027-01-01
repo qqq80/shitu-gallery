@@ -935,7 +935,8 @@ body[data-view="detail"] .topbar{display:none}
   flex-direction:column;align-items:center;justify-content:center;touch-action:pan-y;
 }
 .lightbox.open{display:flex;animation:fadeIn var(--ui-dur-fast) var(--ui-ease-standard) both}
-.lb-img{max-width:100vw;max-height:76dvh;object-fit:contain;animation:lbIn var(--ui-dur-base) var(--ui-ease-standard) both}
+.lb-img{max-width:100vw;max-height:76dvh;object-fit:contain;opacity:0}
+.lb-img.lb-ready{animation:lbIn var(--ui-dur-base) var(--ui-ease-standard) both}
 @keyframes lbIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
 .lb-bar{position:absolute;top:calc(14px + max(env(safe-area-inset-top),var(--sbh,0px)));left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:0 var(--ui-space-16);color:var(--lb-fg)}
 .lb-bar span{font-size:var(--ui-fs-sm);color:var(--lb-fg-muted);letter-spacing:.04em;font-variant-numeric:tabular-nums}
@@ -985,7 +986,8 @@ img.miss{visibility:hidden}
   background:color-mix(in srgb,var(--lb-bg) 97%,transparent);padding:56px 20px 88px;
 }
 .cg-expand.on{display:flex;animation:fadeIn var(--ui-dur-fast) var(--ui-ease-standard) both}
-.cg-expand img{max-width:100%;max-height:100%;object-fit:contain;border-radius:var(--ui-radius-md);box-shadow:var(--ui-shadow-lg);animation:lbIn var(--ui-dur-base) var(--ui-ease-standard) both;cursor:zoom-in}
+.cg-expand img{max-width:100%;max-height:100%;object-fit:contain;border-radius:var(--ui-radius-md);box-shadow:var(--ui-shadow-lg);opacity:0;cursor:zoom-in}
+.cg-expand img.lb-ready{animation:lbIn var(--ui-dur-base) var(--ui-ease-standard) both}
 .cg-close{position:absolute;top:calc(14px + max(env(safe-area-inset-top),var(--sbh,0px)));right:14px;z-index:1;width:44px;height:44px;border-radius:50%;background:var(--lb-chip);color:var(--lb-fg);display:grid;place-items:center}
 .cg-close svg{width:20px;height:20px}
 .cg-hint{position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:var(--ui-fs-caption);color:var(--ui-ink-3);z-index:5;pointer-events:none}
@@ -2612,7 +2614,7 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
 (function(){
   'use strict';
   var KEY='gallery.v1';
-  var VER='1.3.5';
+  var VER='1.3.6';
   var THEME_KEY='gallery.theme',BIG_KEY='gallery.bigfont';
   var state={trips:[],view:'home',tripId:null,lbIndex:0,mode:'depth',dcPos:0,cgScroll:0,cgOpen:false,fanFront:0,homeEntered:false,
     faceFilter:'',_faceSig:'',
@@ -3017,6 +3019,16 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
     var el=e.target;
     if(el&&el.tagName==='IMG'){el.classList.add('miss');if(el.parentNode)el.parentNode.classList.add('missing')}
   },true);
+  /* 大图换片：先摘掉旧 src 并归零透明度，新图真正加载完成后才淡入，杜绝旧图残留闪一帧 */
+  function loadBigImg(img,src){
+    if(!img)return;
+    if(src&&img.getAttribute('src')===src&&img.classList.contains('lb-ready'))return;
+    img.classList.remove('lb-ready','miss');
+    if(img.parentNode)img.parentNode.classList.remove('missing');
+    img.removeAttribute('src');
+    img.onload=function(){img.classList.add('lb-ready')};
+    if(src)img.src=src;
+  }
 
   var ICON={
     camera:'<svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h2l1.4-2h7.2L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>',
@@ -5633,8 +5645,8 @@ function initMorphSlider(root, options = {}) {
       if(!(i>=0)||!t.photos[i])return;
       state.cgScroll=i*spacing;
       state.cgOpen=true;
-      $('#cgExpandImg').classList.remove('miss');$('#cgExpand').classList.remove('missing');
-      $('#cgExpandImg').src=photoSrc(t.photos[i],1280);
+      $('#cgExpand').classList.remove('missing');
+      loadBigImg($('#cgExpandImg'),photoSrc(t.photos[i],1280));
       $('#cgExpand').classList.add('on');
       layout();
     });
@@ -6984,7 +6996,7 @@ function initMorphSlider(root, options = {}) {
     var pos=m?m.indexOf(state.lbIndex):state.lbIndex;
     if(pos<0)pos=0;
     $('#lbImg').classList.remove('miss');$('#lightbox').classList.remove('missing');
-    $('#lbImg').src=photoSrc(t.photos[state.lbIndex],1600);
+    loadBigImg($('#lbImg'),photoSrc(t.photos[state.lbIndex],1600));
     $('#lbCount').textContent=(pos+1)+' / '+total;
     var f=faceOf(t.photos[state.lbIndex]);
     var lf=$('#lbFace');
@@ -6996,7 +7008,10 @@ function initMorphSlider(root, options = {}) {
   /* 灯箱翻页：筛选生效时只在命中照片之间循环 */
   function lbStep(dir){
     var m=state._lbMap;
-    if(!m){state.lbIndex--;showLb();return}
+    if(!m){
+      var t=currentTrip();if(!t||!t.photos.length)return;
+      state.lbIndex=(state.lbIndex+dir+t.photos.length)%t.photos.length;showLb();return;
+    }
     var pos=m.indexOf(state.lbIndex);if(pos<0)pos=0;
     pos=(pos+dir+m.length)%m.length;
     state.lbIndex=m[pos];showLb();
@@ -7023,14 +7038,14 @@ function initMorphSlider(root, options = {}) {
     if(e.key==='Escape'&&$('#sheetMask').classList.contains('open')){closeSheet();return}
     if(!$('#lightbox').classList.contains('open'))return;
     if(e.key==='Escape')closeLightbox();
-    if(e.key==='ArrowLeft'){state.lbIndex--;showLb()}
-    if(e.key==='ArrowRight'){state.lbIndex++;showLb()}
+    if(e.key==='ArrowLeft')lbStep(-1);
+    if(e.key==='ArrowRight')lbStep(1);
   });
   var tx=0;
   $('#lightbox').addEventListener('touchstart',function(e){tx=e.touches[0].clientX},{passive:true});
   $('#lightbox').addEventListener('touchend',function(e){
     var dx=e.changedTouches[0].clientX-tx;
-    if(Math.abs(dx)>50){state.lbIndex+=dx<0?1:-1;showLb()}
+    if(Math.abs(dx)>50)lbStep(dx<0?1:-1);
   },{passive:true});
 
   /* Touch press: a tap holds .is-pressed for at least --press-dur, so the press shows in full. */
