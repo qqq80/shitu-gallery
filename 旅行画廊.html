@@ -766,7 +766,10 @@ body[data-view="detail"] .topbar{display:none}
 /* ---------- 拍立得墙 ---------- */
 .pl-wrap{position:relative;display:block;width:100%;margin:0 auto;max-width:520px;touch-action:pan-y;overflow:hidden}
 .pl-card{position:absolute;padding:6px 6px 0;background:#fff;border-radius:4px;
-  box-shadow:0 2px 6px rgba(0,0,0,.16),0 8px 18px rgba(0,0,0,.10);cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;will-change:left,top}
+  box-shadow:0 2px 6px rgba(0,0,0,.16),0 8px 18px rgba(0,0,0,.10);cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-y;will-change:left,top;
+  transition:transform .18s var(--ui-ease-standard),box-shadow .18s var(--ui-ease-standard)}
+.pl-card.pl-lift{transform:rotate(0deg) scale(1.06)!important;box-shadow:0 8px 20px rgba(0,0,0,.22),0 18px 40px rgba(0,0,0,.15)}
+.pl-card.pl-drag{box-shadow:0 12px 28px rgba(0,0,0,.26),0 26px 52px rgba(0,0,0,.18);cursor:grabbing;transition:none}
 [data-theme="dark"] .pl-card{background:#1d211f}
 .pl-card:active{cursor:grabbing}
 .pl-ph{aspect-ratio:1/1.05;overflow:hidden;background:var(--ui-surface-muted);border-radius:2px}
@@ -787,7 +790,7 @@ body[data-view="detail"] .topbar{display:none}
 
 /* ---------- 相册页 ---------- */
 .bk-wrap{display:flex;flex-direction:column;align-items:center;gap:14px;perspective:1200px}
-.bk-pg{width:100%;height:100%}
+.bk-pg{position:relative;width:100%;height:100%}
 .bk-pg img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 .bk-page{position:relative;width:min(72vw,290px);aspect-ratio:3/4;border-radius:8px;background:#fbfaf7;
   box-shadow:0 3px 8px rgba(0,0,0,.14),0 14px 30px rgba(0,0,0,.12);cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -802,6 +805,35 @@ body[data-view="detail"] .topbar{display:none}
 .bk-btn svg{width:18px;height:18px}
 .bk-btn-r svg{transform:rotate(180deg)}
 .bk-no{font-size:12px;font-weight:700;color:var(--ui-ink-3);min-width:64px;text-align:center}
+
+/* 相册页（StPageFlip 主路径）：装帧层 */
+.bk-stage{position:relative;perspective:1400px;animation:bkLand .85s var(--ui-ease-standard) both}
+@keyframes bkLand{from{opacity:0;transform:rotateX(18deg) translateY(16px) scale(.93)}to{opacity:1;transform:none}}
+.bk-stage>.bk-edge{position:absolute;top:3px;bottom:3px;right:-5px;width:5px;z-index:0;border-radius:0 4px 4px 0;
+  background:repeating-linear-gradient(90deg,#efece3 0 2px,#d8d3c6 2px 3px);box-shadow:1px 2px 5px rgba(0,0,0,.16)}
+.bk-stage>.bk-edge.e2{right:-9px;width:9px;opacity:.65}
+.bk-stage>.bk-edge.e3{right:-12px;width:12px;opacity:.35}
+[data-theme="dark"] .bk-stage>.bk-edge{background:repeating-linear-gradient(90deg,#2e332e 0 2px,#1d211d 2px 3px)}
+.bk-stage>#bkRoot{position:relative;z-index:1}
+#bkRoot .stf__parent{border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.18),0 26px 54px rgba(0,0,0,.24)}
+.bk-cover-in{position:absolute;inset:0;display:flex;flex-direction:column;padding:13px;gap:9px;
+  background:linear-gradient(150deg,#40352a,#2b241c 55%,#1f1a14);color:#e8ddc4;border-radius:6px;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.35)}
+.bk-cover-in::before{content:'';position:absolute;inset:6px;border:1px solid rgba(216,183,111,.5);border-radius:4px;pointer-events:none}
+.bk-cover-ph{position:relative;flex:1;min-height:0;overflow:hidden;border-radius:3px;box-shadow:0 3px 10px rgba(0,0,0,.5);border:3px solid rgba(232,221,196,.85)}
+.bk-cover-ph img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.bk-cover-t{font-size:15px;font-weight:800;letter-spacing:.14em;color:#d8b76f;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bk-cover-s{font-size:10px;color:rgba(232,221,196,.72);text-align:center;letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bk-hint{position:absolute;right:-2px;bottom:-2px;width:60px;height:60px;z-index:2;pointer-events:none;opacity:.95;transition:opacity .4s}
+.bk-hint.hide{opacity:0}
+.bk-hint::before{content:'';position:absolute;right:0;bottom:0;width:40px;height:40px;
+  background:linear-gradient(315deg,#fffdf4 20%,#eae3d1 55%,#cfc7b2 100%);
+  clip-path:polygon(100% 0,100% 100%,0 100%);
+  box-shadow:-3px -3px 9px rgba(0,0,0,.24);
+  transform-origin:100% 100%;animation:bkPeel 2.4s ease-in-out infinite}
+[data-theme="dark"] .bk-hint::before{background:linear-gradient(315deg,#3a403a 25%,#2c322c 55%,#191d19 100%)}
+@keyframes bkPeel{0%,56%,100%{transform:rotate(0)}66%{transform:rotate(26deg)}78%{transform:rotate(9deg)}}
+.bk-btn-x svg{width:17px;height:17px}
 
 /* ---------- 沉浸全屏 ---------- */
 .im-wrap{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;height:min(52vh,380px);border-radius:16px;scrollbar-width:none;-ms-overflow-style:none;background:var(--ui-surface-muted)}
@@ -2580,7 +2612,7 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
 (function(){
   'use strict';
   var KEY='gallery.v1';
-  var VER='1.3.4';
+  var VER='1.3.5';
   var THEME_KEY='gallery.theme',BIG_KEY='gallery.bigfont';
   var state={trips:[],view:'home',tripId:null,lbIndex:0,mode:'depth',dcPos:0,cgScroll:0,cgOpen:false,fanFront:0,homeEntered:false,
     faceFilter:'',_faceSig:'',
@@ -2706,25 +2738,53 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
         '<div class="pl-ph"><img src="'+photoSrc(p,640)+'" alt="照片 '+(i+1)+'" loading="lazy" draggable="false"></div>'+
         '<div class="pl-cap">'+esc(t.place||t.title||'拾途')+'</div></div>';
     });
-    stage.innerHTML=html+'</div><p class="dc-hint">按住拖动照片 · 双击看大图</p>';
+    stage.innerHTML=html+'</div><p class="dc-hint">横向拖动照片 · 竖向滑动浏览页面 · 双击看大图</p>';
     var zTop=10;
     stage.querySelectorAll('.pl-card').forEach(function(card){
-      var moved=false,sx=0,sy=0,ox=0,oy=0,lastTap=0;
+      var sx=0,sy=0,ox=0,oy=0,drag=false,done=false,lastTap=0,timer=0;
       card.addEventListener('pointerdown',function(e){
-        moved=false;sx=e.clientX;sy=e.clientY;ox=card.offsetLeft;oy=card.offsetTop;
-        card.style.zIndex=String(++zTop);
+        drag=false;done=false;sx=e.clientX;sy=e.clientY;ox=card.offsetLeft;oy=card.offsetTop;
         try{card.setPointerCapture(e.pointerId)}catch(err){}
       });
       card.addEventListener('pointermove',function(e){
+        if(done)return;
         var dx=e.clientX-sx,dy=e.clientY-sy;
-        if(Math.abs(dx)>4||Math.abs(dy)>4)moved=true;
-        if(moved){card.style.left=(ox+dx)+'px';card.style.top=(oy+dy)+'px'}
+        if(!drag){
+          if(Math.abs(dx)<8&&Math.abs(dy)<8)return;
+          if(Math.abs(dy)>=Math.abs(dx)){ /* 竖向：让路给页面滚动 */
+            done=true;
+            try{card.releasePointerCapture(e.pointerId)}catch(err){}
+            return;
+          }
+          drag=true;
+          card.classList.add('pl-drag');
+          card.style.transform='rotate(0deg) scale(1.07)';
+          card.style.zIndex=String(++zTop);
+        }
+        card.style.left=(ox+dx)+'px';card.style.top=(oy+dy)+'px';
       });
-      card.addEventListener('pointerup',function(){
-        if(moved)return;
+      function up(){
+        if(drag){
+          drag=false;card.classList.remove('pl-drag');
+          var i=parseInt(card.dataset.i,10);
+          card.style.transform='rotate('+(((plJit(i,3)*10)-5)).toFixed(1)+'deg)';
+          return;
+        }
+        if(done)return;
         var now=Date.now();
-        if(now-lastTap<320){lastTap=0;openLightbox(parseInt(card.dataset.i,10))}
-        else lastTap=now;
+        if(now-lastTap<320){
+          clearTimeout(timer);lastTap=0;
+          openLightbox(parseInt(card.dataset.i,10));
+        }else{
+          lastTap=now;
+          card.classList.add('pl-lift');
+          clearTimeout(timer);
+          timer=setTimeout(function(){card.classList.remove('pl-lift')},280);
+        }
+      }
+      card.addEventListener('pointerup',up);
+      card.addEventListener('pointercancel',function(){
+        drag=false;done=true;card.classList.remove('pl-drag');
       });
     });
   }
@@ -2755,14 +2815,50 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
     });
   }
 
-  /* 相册页：StPageFlip 真实翻页（弧度+阴影+滑动），库未就位时降级为简单翻页书 */
+  /* 翻页音效：WebAudio 现场合成「纸页沙沙」扫频噪声，离线无外联；轻震动反馈 */
+  var __sndCtx=null;
+  function flipFx(){
+    try{if(navigator.vibrate)navigator.vibrate(9)}catch(e){}
+    try{
+      var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+      __sndCtx=__sndCtx||new AC();
+      if(__sndCtx.state==='suspended')__sndCtx.resume();
+      var t0=__sndCtx.currentTime,dur=.2;
+      var buf=__sndCtx.createBuffer(1,Math.floor(__sndCtx.sampleRate*dur),__sndCtx.sampleRate);
+      var d=buf.getChannelData(0);
+      for(var i=0;i<d.length;i++){var p=i/d.length;
+        d[i]=(Math.random()*2-1)*Math.pow(1-p,1.8)*Math.sin(Math.PI*Math.min(1,p*2.6))}
+      var src=__sndCtx.createBufferSource();src.buffer=buf;
+      var f=__sndCtx.createBiquadFilter();f.type='bandpass';f.Q.value=.8;
+      f.frequency.setValueAtTime(700,t0);f.frequency.exponentialRampToValueAtTime(2600,t0+dur*.75);
+      var g=__sndCtx.createGain();
+      g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.15,t0+.02);g.gain.exponentialRampToValueAtTime(.001,t0+dur);
+      src.connect(f);f.connect(g);g.connect(__sndCtx.destination);src.start(t0);
+    }catch(e){}
+  }
+
+  /* 相册页：StPageFlip 真实翻页（硬皮封面+书堆页缘+撕角引导+点左右翻页+音效）；库未就位时降级 */
   function renderBook(t,stage){
     if(!window.St||!window.St.PageFlip){renderBookSimple(t,stage);return}
-    var n=t.photos.length,w=stage.clientWidth||360,pw=Math.min(Math.round(w*0.62),280),ph=Math.round(pw*1.32);
-    stage.innerHTML='<div class="bk-wrap"><div id="bkRoot"></div>'+
-      '<div class="bk-bar"><span class="bk-no" id="bkNo">1 / '+n+'</span></div></div>'+
-      '<p class="dc-hint">左右滑动或点页角翻页 · 双击照片看大图</p>';
+    var n=t.photos.length,w=stage.clientWidth||360,pw=Math.min(Math.round(w*0.66),300),ph=Math.round(pw*1.32);
+    var title=t.title||t.place||'拾途';
+    stage.innerHTML='<div class="bk-wrap"><div class="bk-stage">'+
+      '<div class="bk-edge"></div><div class="bk-edge e2"></div><div class="bk-edge e3"></div>'+
+      '<div id="bkRoot"></div><div class="bk-hint" id="bkHint" aria-hidden="true"></div></div>'+
+      '<div class="bk-bar">'+
+        '<button type="button" class="bk-btn" id="bkPrev" aria-label="上一页">'+ICON.back+'</button>'+
+        '<span class="bk-no" id="bkNo">封面</span>'+
+        '<button type="button" class="bk-btn bk-btn-r" id="bkNext" aria-label="下一页">'+ICON.back+'</button>'+
+        '<button type="button" class="bk-btn bk-btn-x" id="bkBig" aria-label="看大图">'+ICON.expand+'</button>'+
+      '</div></div>'+
+      '<p class="dc-hint">点右半页向后翻 · 左半页向前翻 · 也可拖页角翻页</p>';
     var root=$('#bkRoot');
+    var cv=document.createElement('div');cv.className='bk-pg bk-cover';
+    cv.innerHTML='<div class="bk-cover-in">'+
+      '<div class="bk-cover-ph"><img src="'+photoSrc(t.photos[0],960)+'" alt=""></div>'+
+      '<div class="bk-cover-t">'+esc(title)+'</div>'+
+      '<div class="bk-cover-s">'+esc(detailSub(t))+'</div></div>';
+    root.appendChild(cv);
     t.photos.forEach(function(p,i){
       var d=document.createElement('div');d.className='bk-pg';
       d.innerHTML='<img src="'+photoSrc(p,960)+'" alt="照片 '+(i+1)+'">';
@@ -2770,17 +2866,33 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
     });
     var pf;
     try{
-      pf=new St.PageFlip(root,{width:pw,height:ph,size:'fixed',maxShadowOpacity:0.5,
-        showCover:false,usePortrait:true,flippingTime:520,mobileScrollSupport:false,clickEventForward:true});
+      pf=new St.PageFlip(root,{width:pw,height:ph,size:'fixed',maxShadowOpacity:.6,
+        showCover:true,usePortrait:true,flippingTime:640,mobileScrollSupport:false,
+        clickEventForward:false,swipeDistance:24});
       pf.loadFromHTML(Array.prototype.slice.call(root.querySelectorAll('.bk-pg')));
     }catch(err){window.__bkErr=(err&&err.message)||String(err);renderBookSimple(t,stage);return}
-    var cur=0;
+    var cur=0,pMoved=false,pDown=false,dX=0,dY=0;
+    function paint(){
+      var el=$('#bkNo');if(el)el.textContent=cur===0?'封面':cur+' / '+n;
+    }
     pf.on('flip',function(e){
-      cur=e.data;
-      var el=$('#bkNo');if(el)el.textContent=(cur+1)+' / '+n;
+      cur=e.data;paint();
+      var h=$('#bkHint');if(h)h.classList.add('hide');
+      flipFx();
     });
-    window.__bookApi={next:function(){pf.flipNext()},prev:function(){pf.flipPrev()},index:function(){return cur}};
-    root.addEventListener('dblclick',function(){openLightbox(window.__bookApi.index())});
+    root.addEventListener('pointerdown',function(e){pDown=true;pMoved=false;dX=e.clientX;dY=e.clientY});
+    root.addEventListener('pointermove',function(e){
+      if(pDown&&(Math.abs(e.clientX-dX)>10||Math.abs(e.clientY-dY)>10))pMoved=true;
+    });
+    root.addEventListener('click',function(e){
+      if(pMoved)return; /* 拖动后不当作点击 */
+      var r=root.getBoundingClientRect();
+      if(e.clientX-r.left>r.width*.5){if(cur<n)pf.flipNext()}else{if(cur>0)pf.flipPrev()}
+    });
+    $('#bkPrev').onclick=function(){if(cur>0)pf.flipPrev()};
+    $('#bkNext').onclick=function(){if(cur<n)pf.flipNext()};
+    $('#bkBig').onclick=function(){openLightbox(Math.max(0,cur-1))};
+    window.__bookApi={next:function(){pf.flipNext()},prev:function(){pf.flipPrev()},index:function(){return cur===0?0:cur-1}};
   }
   /* 兜底：无 StPageFlip 时的简单翻页书 */
   function renderBookSimple(t,stage){
@@ -2928,7 +3040,8 @@ var MAP_CITY=[["北京",39.9,116.4],["天津",39.1,117.2],["石家庄",38,114.5]
     mFilm:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 6v12M17 6v12M3.5 10h3.5M3.5 14h3.5M17 10h3.5M17 14h3.5"/></svg>',
     mBook:'<svg viewBox="0 0 24 24"><path d="M12 6.5C10.4 5.2 8.2 4.5 5.8 4.5v14c2.4 0 4.6.7 6.2 2 1.6-1.3 3.8-2 6.2-2v-14c-2.4 0-4.6.7-6.2 2z"/><path d="M12 6.5v14"/></svg>',
     mImmersive:'<svg viewBox="0 0 24 24"><path d="M4 9V7a3 3 0 0 1 3-3h2M20 9V7a3 3 0 0 0-3-3h-2M4 15v2a3 3 0 0 0 3 3h2M20 15v2a3 3 0 0 1-3 3h-2"/></svg>',
-    mMasonry:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="9" rx="1.5"/><rect x="13" y="4" width="7" height="5" rx="1.5"/><rect x="13" y="11" width="7" height="9" rx="1.5"/><rect x="4" y="15" width="7" height="5" rx="1.5"/></svg>'
+    mMasonry:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="9" rx="1.5"/><rect x="13" y="4" width="7" height="5" rx="1.5"/><rect x="13" y="11" width="7" height="9" rx="1.5"/><rect x="4" y="15" width="7" height="5" rx="1.5"/></svg>',
+    expand:'<svg viewBox="0 0 24 24"><path d="M9 4H5.5A1.5 1.5 0 0 0 4 5.5V9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15M15 20h3.5a1.5 1.5 0 0 0 1.5-1.5V15"/></svg>'
   };
   /* 展示方式目录与用户自选（localStorage gallery.modes；空/非法回退全量） */
   var ALL_MODES=[['depth','叠卡',ICON.mDepth],['circular','弧形',ICON.mCircular],['fan','扇形',ICON.mFan],['posters','海报',ICON.mPosters],['morph','变形',ICON.mMorph],['grid','网格',ICON.mGrid],['polaroid','拍立得',ICON.mPolaroid],['film','胶片',ICON.mFilm],['book','相册页',ICON.mBook],['immersive','沉浸',ICON.mImmersive],['masonry','瀑布流',ICON.mMasonry]];
